@@ -51,9 +51,7 @@ h1{font:800 clamp(42px,7vw,84px)/.98 var(--head);letter-spacing:-.03em;margin:0 
 .btn{transition:background .15s,border-color .15s,color .15s}
 @media (prefers-reduced-motion:reduce){.btn{transition:none}}
 .btn.main:hover{background:var(--amber);border-color:var(--amber);color:var(--btn)}
-.stage{box-shadow:10px 10px 0 var(--amber);position:relative;aspect-ratio:1/1;max-width:480px;width:100%;justify-self:end;border:1.5px solid var(--ink);background:var(--mint);cursor:grab;touch-action:pan-y}
-.stage:active{cursor:grabbing}
-.stage canvas{width:100%;height:100%;display:block}
+.stage{aspect-ratio:1/1;max-width:480px;width:100%;justify-self:end}
 section{padding:64px 0;border-top:2px solid var(--line)}
 h2{font:800 clamp(28px,4vw,40px)/1.1 var(--head);letter-spacing:-.02em;margin:0 0 32px}
 .job{display:grid;grid-template-columns:200px 1fr;gap:32px;margin-bottom:8px}
@@ -111,9 +109,7 @@ footer{padding:28px 0 40px;color:var(--muted);font-size:14px;border-top:1px soli
         <a class="btn" href="https://www.linkedin.com/in/groma19" target="_blank" rel="noopener">LinkedIn profile</a>
       </div>
     </div>
-    <div class="stage" id="stage" aria-label="Interactive 3D wireframe of meshing gears driving four pistons. Drag to rotate.">
-      <canvas id="c"></canvas>
-    </div>
+    <div class="stage" id="stage" aria-hidden="true"></div>
   </div>
 
   <section id="experience">
@@ -183,10 +179,66 @@ footer{padding:28px 0 40px;color:var(--muted);font-size:14px;border-top:1px soli
   icon();
   document.getElementById('yr').textContent=new Date().getFullYear();
 
-  /* 3D engine: meshing gear train + slider-crank piston, hand-written perspective projection */
-  var cv=document.getElementById('c'),ctx=cv.getContext('2d'),stage=document.getElementById('stage');
-  var TH=.45,K=.075,PI2=Math.PI*2,W=0,H=0,drag=false,lx=0,ly=0,tx=-.35,ty=0,
-      reduce=matchMedia('(prefers-reduced-motion:reduce)').matches,gt=0,swayT=0;
+})();
+</script>
+<script>
+/* Background, all in one WebGL context:
+   1. blueprint grid (fullscreen shader); scroll tilts it into a perspective floor,
+      flat at top and bottom of the page, steepest mid-page;
+   2. wireframe engine (meshing gear train + slider-crank pistons), projected on the CPU
+      and drawn as anti-aliased instanced line quads. It starts in the hero's empty #stage
+      slot, grows and moves to the centre of the screen once you scroll, and shrinks back
+      beside the contact section at the bottom of the page.
+   Without WebGL the CSS grid stays and the engine is not drawn. */
+(function(){
+  var root=document.documentElement,cv=document.getElementById('bg'),
+      slot=document.getElementById('stage'),contact=document.getElementById('contact');
+  var reduce=matchMedia('(prefers-reduced-motion:reduce)'),dark=matchMedia('(prefers-color-scheme:dark)');
+
+  /* ---------- shaders ---------- */
+  var GRID_VS='attribute vec2 p;void main(){gl_Position=vec4(p,0.,1.);}';
+  var GRID_FS=[
+    '#extension GL_OES_standard_derivatives : enable',
+    'precision highp float;',
+    'uniform vec2 u_res;uniform float u_scale,u_scrollY,u_tilt,u_time;',
+    'uniform vec3 u_paper,u_line,u_ink,u_accent;',
+    'const float CELL=48.;',
+    /* anti-aliased 1px lines; fades out where cells get too dense (avoids moire near the horizon) */
+    'float grid(vec2 g){vec2 w=max(fwidth(g),1e-4);vec2 d=abs(fract(g-.5)-.5)/w;',
+    '  return (1.-min(min(d.x,d.y),1.))*(1.-smoothstep(.06,.3,max(w.x,w.y)));}',
+    'void main(){',
+    '  vec2 px=vec2(gl_FragCoord.x,u_res.y*u_scale-gl_FragCoord.y)/u_scale;',
+    '  float x=px.x-u_res.x*.5,y=u_res.y*.5-px.y;',          /* centred, y up, css px */
+    '  float D=u_res.y,s=sin(u_tilt),c=cos(u_tilt);',
+    '  float den=c-y*s/D,vis=step(0.,den);den=max(den,1e-3);', /* den<=0: above the horizon */
+    '  float v=y/den,u=x*(1.+v*s/D);',                        /* screen -> plane coords */
+    '  u+=sin(v*.004+u_time*.4)*8.*s;',                       /* gentle bend, only when tilted */
+    '  vec2 g=vec2(u+u_res.x*.5,-v+u_res.y*.5+u_scrollY)/CELL;',
+    '  float fog=vis*smoothstep(0.,.25,den);',
+    '  vec3 col=u_paper;',
+    '  col=mix(col,u_line,grid(g)*.45*fog);',
+    '  col=mix(col,mix(u_line,u_ink,.18),grid(g/4.)*.75*fog);',
+    '  float hy=D*c/max(s,1e-3);',
+    '  col=mix(col,u_accent,exp(-abs(y-hy)/36.)*smoothstep(.5,1.1,u_tilt)*.22);',
+    '  gl_FragColor=vec4(col,1.);',
+    '}'].join('\n');
+  /* one instance per segment; the 4-vertex strip is widened along the normal (+1px for AA) */
+  var LINE_VS=[
+    'attribute vec2 q;attribute vec4 seg;attribute float wid;attribute vec4 col;',
+    'uniform vec2 u_res;varying vec4 v_col;varying float v_d,v_w;',
+    'void main(){',
+    '  vec2 a=seg.xy,b=seg.zw,d=b-a;float L=length(d);',
+    '  vec2 t=L>1e-4?d/L:vec2(1.,0.),n=vec2(-t.y,t.x);',
+    '  float h=wid*.5+1.;',
+    '  vec2 p=mix(a,b,q.x)+n*q.y*h+t*(q.x*2.-1.)*.5;',
+    '  v_d=q.y*h;v_w=wid;v_col=col;',
+    '  gl_Position=vec4(p.x/u_res.x*2.-1.,1.-p.y/u_res.y*2.,0.,1.);',
+    '}'].join('\n');
+  var LINE_FS='precision mediump float;varying vec4 v_col;varying float v_d,v_w;'+
+    'void main(){gl_FragColor=vec4(v_col.rgb,v_col.a*clamp(v_w*.5+.5-abs(v_d),0.,1.));}';
+
+  /* ---------- engine model ---------- */
+  var TH=.45,K=.075,PI2=Math.PI*2;
   var G=[{T:18,x:-1.5,y:-.6},{T:10,p:0,a:0},{T:14,p:1,a:50*Math.PI/180},{T:8,p:0,a:100*Math.PI/180},
     {T:12,p:3,a:20*Math.PI/180},{T:9,p:2,a:-35*Math.PI/180}];
   G.forEach(function(g,i){
@@ -200,36 +252,87 @@ footer{padding:28px 0 40px;color:var(--muted);font-size:14px;border-top:1px soli
   });
   var PS=[{g:1,R:.4,L:1.15,dir:-1,ph:0,c0:-1.38,c1:-2.5},{g:5,R:.3,L:1.2,dir:-1,ph:1.6,c0:-.95,c1:-1.95},
     {g:3,R:.25,L:.95,dir:1,ph:3.1,c0:1.75,c1:2.85},{g:2,R:.45,L:1.3,dir:1,ph:4.7,c0:1.35,c1:2.9}];
-  function size(){var r=stage.getBoundingClientRect(),d=Math.min(devicePixelRatio||1,2);W=r.width;H=r.height;cv.width=W*d;cv.height=H*d;ctx.setTransform(d,0,0,d,0,0)}
-  size();addEventListener('resize',size);
-  stage.addEventListener('pointerdown',function(e){drag=true;lx=e.clientX;ly=e.clientY;stage.setPointerCapture(e.pointerId)});
-  stage.addEventListener('pointerup',function(){drag=false});
-  stage.addEventListener('pointermove',function(e){if(!drag)return;ty-=(e.clientX-lx)*.008;tx-=(e.clientY-ly)*.008;lx=e.clientX;ly=e.clientY});
-  function css(v){return getComputedStyle(root).getPropertyValue(v).trim()}
-  var ax=0,ay=0;
+
+  /* ---------- state ---------- */
+  var MAX_TILT=1.25,MAX_SEG=4096,SEG=new Float32Array(MAX_SEG*9),nSeg=0;
+  var gl,inst,gridP,gridU,lineP,lineU,triBuf,quadBuf,segBuf,colors,lost=false,dirty=true;
+  var tilt=0,t=0,last=0,W=0,H=0,S=1;
+  var gt=0,ax=0,ay=0,ex=0,ey=0,eS=1,eW=1,eA=1;
+
+  /* ---------- GL setup ---------- */
+  function sh(type,src){var o=gl.createShader(type);gl.shaderSource(o,src);gl.compileShader(o);
+    if(!gl.getShaderParameter(o,gl.COMPILE_STATUS))throw new Error(gl.getShaderInfoLog(o));return o}
+  function program(vs,fs,attrs,unis){
+    var pr=gl.createProgram(),u={};
+    gl.attachShader(pr,sh(gl.VERTEX_SHADER,vs));gl.attachShader(pr,sh(gl.FRAGMENT_SHADER,fs));
+    attrs.forEach(function(a,i){gl.bindAttribLocation(pr,i,a)});gl.linkProgram(pr);
+    if(!gl.getProgramParameter(pr,gl.LINK_STATUS))throw new Error(gl.getProgramInfoLog(pr));
+    unis.forEach(function(n){u[n]=gl.getUniformLocation(pr,n)});return[pr,u];
+  }
+  function buffer(data){var b=gl.createBuffer();gl.bindBuffer(gl.ARRAY_BUFFER,b);gl.bufferData(gl.ARRAY_BUFFER,new Float32Array(data),gl.STATIC_DRAW);return b}
+  function init(){
+    gl=cv.getContext('webgl',{alpha:false,antialias:false,depth:false,stencil:false,powerPreference:'low-power'});
+    if(!gl||!gl.getExtension('OES_standard_derivatives')||!(inst=gl.getExtension('ANGLE_instanced_arrays')))return false;
+    var g=program(GRID_VS,GRID_FS,['p'],['u_res','u_scale','u_scrollY','u_tilt','u_time','u_paper','u_line','u_ink','u_accent']);
+    gridP=g[0];gridU=g[1];
+    var l=program(LINE_VS,LINE_FS,['q','seg','wid','col'],['u_res']);lineP=l[0];lineU=l[1];
+    triBuf=buffer([-1,-1,3,-1,-1,3]);          /* one oversized triangle covers the screen */
+    quadBuf=buffer([0,-1,0,1,1,-1,1,1]);       /* (along, side) for a segment's strip */
+    segBuf=gl.createBuffer();
+    gl.enable(gl.BLEND);gl.blendFunc(gl.SRC_ALPHA,gl.ONE_MINUS_SRC_ALPHA);
+    return true;
+  }
+
+  /* ---------- theme ---------- */
+  function hex(v){v=v.trim().replace('#','');if(v.length===3)v=v.replace(/./g,'$&$&');
+    var n=parseInt(v,16);return[(n>>16&255)/255,(n>>8&255)/255,(n&255)/255]}
+  function theme(){var cs=getComputedStyle(root);
+    colors={u_paper:hex(cs.getPropertyValue('--paper')),u_line:hex(cs.getPropertyValue('--line')),
+            u_ink:hex(cs.getPropertyValue('--ink')),u_accent:hex(cs.getPropertyValue('--amber'))};dirty=true}
+
+  /* ---------- engine: CPU projection into segment list ---------- */
   function proj(x,y,z){
-    x-=.55;y-=.3;var c=Math.cos(ay),s=Math.sin(ay),t=x*c+z*s;z=-x*s+z*c;x=t;
-    c=Math.cos(ax);s=Math.sin(ax);t=y*c-z*s;z=y*s+z*c;y=t;
-    var k=W*.76/(z+9);return[W/2+x*k,H/2-y*k,z]
+    x-=.55;y-=.3;var c=Math.cos(ay),s=Math.sin(ay),q=x*c+z*s;z=-x*s+z*c;x=q;
+    c=Math.cos(ax);s=Math.sin(ax);q=y*c-z*s;z=y*s+z*c;y=q;
+    var k=eS*.76/(z+9);return[ex+x*k,ey-y*k,z]
   }
   function path(pts,close,col,w,al){
-    ctx.globalAlpha=al;ctx.strokeStyle=col;ctx.lineWidth=w;ctx.beginPath();
-    pts.forEach(function(p,i){i?ctx.lineTo(p[0],p[1]):ctx.moveTo(p[0],p[1])});
-    if(close)ctx.closePath();ctx.stroke();
+    var m=pts.length,end=close?m:m-1;
+    for(var i=0;i<end&&nSeg<MAX_SEG;i++){
+      var a=pts[i],b=pts[(i+1)%m],o=nSeg++*9;
+      SEG[o]=a[0];SEG[o+1]=a[1];SEG[o+2]=b[0];SEG[o+3]=b[1];SEG[o+4]=w*eW;
+      SEG[o+5]=col[0];SEG[o+6]=col[1];SEG[o+7]=col[2];SEG[o+8]=al*eA;
+    }
   }
   function fade(z){return Math.max(.3,Math.min(1,1-(z+3)/8))}
-  function draw(now){
-    if(!reduce){gt+=.014;swayT+=.006}
-    ax=tx;ay=ty+(reduce?.35:Math.sin(swayT)*.5);
-    ctx.clearRect(0,0,W,H);ctx.lineJoin='round';
-    var ink=css('--ink'),blue=css('--blue'),amber=css('--amber');
+  function lerp(a,b,k){return a+(b-a)*k}
+  function ease(k){k=Math.min(1,Math.max(0,k));return k*k*(3-2*k)}
+  function place(){
+    var r=slot.getBoundingClientRect(),c=contact.getBoundingClientRect(),narrow=W<820,
+        rm=reduce.matches,
+        /* m: hero slot -> centred and enlarged, over the first ~80% of a screen of scrolling */
+        m=rm?0:ease(scrollY/(H*.8)),
+        /* b: centre -> beside "Let's talk", over the last ~80% of a screen before the bottom */
+        b=rm?0:ease(1-(root.scrollHeight-innerHeight-scrollY)/(H*.8));
+    var x=lerp(r.left+r.width/2,W/2,m),y=lerp(r.top+r.height/2,H/2,m),
+        s=lerp(r.width,Math.min(W,H)*1.6,m),w=1+.6*m,a=.9-.6*m;
+    /* narrow screens: the contact text spans the width, so stay centred and faint */
+    x=lerp(x,narrow?W/2:c.left+c.width*.78,b);y=lerp(y,c.top+c.height/2,b);
+    s=lerp(s,r.width,b);w=lerp(w,1,b);a=lerp(a,narrow?.3:.9,b*b);   /* darken late, once it is clear of the text above */
+    ex=x;ey=y;eS=s;eW=w;eA=a;
+  }
+  function engine(dt,p){
+    if(!reduce.matches)gt+=dt*.84;   /* gears keep turning */
+    place();
+    ax=-.35;ay=.35+(reduce.matches?0:p*PI2);   /* one full turn from top to bottom of the page */
+    var ink=colors.u_ink,amber=colors.u_accent;
     G.forEach(function(g,i){
-      if(i){var p=G[g.p],u=(g.a-p.th)/p.s;g.th=g.a+Math.PI-g.s*(.5-u)}else g.th=gt;
+      if(i){var pg=G[g.p],u=(g.a-pg.th)/pg.s;g.th=g.a+Math.PI-g.s*(.5-u)}else g.th=gt;
       var c=Math.cos(g.th),sn=Math.sin(g.th);
       function w(l,z){return proj(g.x+l[0]*c-l[1]*sn,g.y+l[0]*sn+l[1]*c,z)}
       var F=g.out.map(function(l){return w(l,-TH)}),B=g.out.map(function(l){return w(l,TH)});
-      var d=(proj(g.x,g.y,0)[2]);
-      F.forEach(function(p,j){path([p,B[j]],false,blue,1,fade(d)*.55)});
+      var d=proj(g.x,g.y,0)[2];
+      F.forEach(function(q,j){path([q,B[j]],false,ink,1,fade(d)*.55)});
       [-TH,TH].forEach(function(z){
         var al=fade(d+z*.3);
         path(g.out.map(function(l){return w(l,z)}),true,ink,1.6,al);
@@ -247,92 +350,45 @@ footer{padding:28px 0 40px;color:var(--muted);font-size:14px;border-top:1px soli
       path([proj(px,py,zc),proj(g.x,wy,zc)],false,ink,2.4,da);
       [zc-.2,zc+.2].forEach(function(z){path(box.map(function(b){return proj(g.x+b[0],wy+b[1],z)}),true,amber,1.8,da)});
       box.forEach(function(b){path([proj(g.x+b[0],wy+b[1],zc-.2),proj(g.x+b[0],wy+b[1],zc+.2)],false,amber,1,da*.7)});
-      [[-.3,zc-.26],[.3,zc-.26],[-.3,zc+.26],[.3,zc+.26]].forEach(function(q){path([proj(g.x+q[0],P.c0,q[1]),proj(g.x+q[0],P.c1,q[1])],false,blue,1.2,da*.8)});
-      [zc-.26,zc+.26].forEach(function(z){path([proj(g.x-.3,P.c1,z),proj(g.x+.3,P.c1,z)],false,blue,1.2,da*.8)});
+      [[-.3,zc-.26],[.3,zc-.26],[-.3,zc+.26],[.3,zc+.26]].forEach(function(q){path([proj(g.x+q[0],P.c0,q[1]),proj(g.x+q[0],P.c1,q[1])],false,ink,1.2,da*.8)});
+      [zc-.26,zc+.26].forEach(function(z){path([proj(g.x-.3,P.c1,z),proj(g.x+.3,P.c1,z)],false,ink,1.2,da*.8)});
     });
-    ctx.globalAlpha=1;
-    requestAnimationFrame(draw);
   }
-  requestAnimationFrame(draw);
-})();
-</script>
-<script>
-/* Background: blueprint grid rendered in WebGL. Scroll tilts it into a perspective floor
-   (flat at top and bottom of page, steepest mid-page). Falls back to the CSS grid. */
-(function(){
-  var root=document.documentElement,cv=document.getElementById('bg');
-  var reduce=matchMedia('(prefers-reduced-motion:reduce)'),dark=matchMedia('(prefers-color-scheme:dark)');
-  var VS='attribute vec2 p;void main(){gl_Position=vec4(p,0.,1.);}';
-  var FS=[
-    '#extension GL_OES_standard_derivatives : enable',
-    'precision highp float;',
-    'uniform vec2 u_res;uniform float u_scale,u_scrollY,u_tilt,u_time;',
-    'uniform vec3 u_paper,u_line,u_ink,u_accent;',
-    'const float CELL=48.;',
-    /* anti-aliased 1px lines; fades out where cells get too dense (avoids moire near the horizon) */
-    'float grid(vec2 g){vec2 w=max(fwidth(g),1e-4);vec2 d=abs(fract(g-.5)-.5)/w;',
-    '  return (1.-min(min(d.x,d.y),1.))*(1.-smoothstep(.06,.3,max(w.x,w.y)));}',
-    'void main(){',
-    '  vec2 px=vec2(gl_FragCoord.x,u_res.y*u_scale-gl_FragCoord.y)/u_scale;',
-    '  float x=px.x-u_res.x*.5,y=u_res.y*.5-px.y;',          /* centred, y up, css px */
-    '  float D=u_res.y,s=sin(u_tilt),c=cos(u_tilt);',
-    '  float den=c-y*s/D,vis=step(0.,den);den=max(den,1e-3);', /* den<=0: above the horizon */
-    '  float v=y/den,u=x*(1.+v*s/D);',                        /* screen -> plane coords */
-    '  u+=sin(v*.004+u_time*.4)*8.*s;',                      /* gentle bend, only when tilted */
-    '  vec2 g=vec2(u+u_res.x*.5,-v+u_res.y*.5+u_scrollY)/CELL;',
-    '  float fog=vis*smoothstep(0.,.25,den);',
-    '  vec3 col=u_paper;',
-    '  col=mix(col,u_line,grid(g)*.45*fog);',
-    '  col=mix(col,mix(u_line,u_ink,.18),grid(g/4.)*.75*fog);',
-    '  float hy=D*c/max(s,1e-3);',
-    '  col=mix(col,u_accent,exp(-abs(y-hy)/36.)*smoothstep(.5,1.1,u_tilt)*.22);',
-    '  gl_FragColor=vec4(col,1.);',
-    '}'].join('\n');
-  var MAX_TILT=1.25,gl,U,colors,lost=false,dirty=true,tilt=0,t=0,last=0,W=0,H=0,S=1;
 
-  function init(){
-    gl=cv.getContext('webgl',{alpha:false,antialias:false,depth:false,stencil:false,powerPreference:'low-power'});
-    if(!gl||!gl.getExtension('OES_standard_derivatives'))return false;
-    function sh(type,src){var o=gl.createShader(type);gl.shaderSource(o,src);gl.compileShader(o);
-      if(!gl.getShaderParameter(o,gl.COMPILE_STATUS))throw new Error(gl.getShaderInfoLog(o));return o}
-    var pr=gl.createProgram();
-    gl.attachShader(pr,sh(gl.VERTEX_SHADER,VS));gl.attachShader(pr,sh(gl.FRAGMENT_SHADER,FS));gl.linkProgram(pr);
-    if(!gl.getProgramParameter(pr,gl.LINK_STATUS))throw new Error(gl.getProgramInfoLog(pr));
-    gl.useProgram(pr);
-    gl.bindBuffer(gl.ARRAY_BUFFER,gl.createBuffer());   /* one oversized triangle covers the screen */
-    gl.bufferData(gl.ARRAY_BUFFER,new Float32Array([-1,-1,3,-1,-1,3]),gl.STATIC_DRAW);
-    var a=gl.getAttribLocation(pr,'p');gl.enableVertexAttribArray(a);gl.vertexAttribPointer(a,2,gl.FLOAT,false,0,0);
-    U={};['u_res','u_scale','u_scrollY','u_tilt','u_time','u_paper','u_line','u_ink','u_accent'].forEach(function(n){U[n]=gl.getUniformLocation(pr,n)});
-    return true;
-  }
-  function hex(v){v=v.trim().replace('#','');if(v.length===3)v=v.replace(/./g,'$&$&');
-    var n=parseInt(v,16);return[(n>>16&255)/255,(n>>8&255)/255,(n&255)/255]}
-  function theme(){var cs=getComputedStyle(root);
-    colors={u_paper:hex(cs.getPropertyValue('--paper')),u_line:hex(cs.getPropertyValue('--line')),
-            u_ink:hex(cs.getPropertyValue('--ink')),u_accent:hex(cs.getPropertyValue('--amber'))};dirty=true}
+  /* ---------- frame ---------- */
   function size(){S=Math.min(devicePixelRatio||1,1.5);W=cv.clientWidth;H=cv.clientHeight;
     cv.width=Math.round(W*S);cv.height=Math.round(H*S);dirty=true}
-  function target(){
-    if(reduce.matches)return 0;
-    var p=scrollY/Math.max(1,root.scrollHeight-innerHeight);
-    return MAX_TILT*Math.pow(Math.sin(Math.PI*Math.min(Math.max(p,0),1)),.8);
+  function progress(){var p=scrollY/Math.max(1,root.scrollHeight-innerHeight);return Math.min(Math.max(p,0),1)}
+  function draw(){
+    gl.viewport(0,0,cv.width,cv.height);
+    gl.useProgram(gridP);
+    gl.uniform2f(gridU.u_res,W,H);gl.uniform1f(gridU.u_scale,S);gl.uniform1f(gridU.u_scrollY,scrollY);
+    gl.uniform1f(gridU.u_tilt,tilt);gl.uniform1f(gridU.u_time,t);
+    for(var n in colors)gl.uniform3fv(gridU[n],colors[n]);
+    gl.bindBuffer(gl.ARRAY_BUFFER,triBuf);
+    gl.enableVertexAttribArray(0);gl.vertexAttribPointer(0,2,gl.FLOAT,false,0,0);inst.vertexAttribDivisorANGLE(0,0);
+    for(var i=1;i<4;i++)gl.disableVertexAttribArray(i);
+    gl.drawArrays(gl.TRIANGLES,0,3);
+    if(!nSeg)return;
+    gl.useProgram(lineP);gl.uniform2f(lineU.u_res,W,H);
+    gl.bindBuffer(gl.ARRAY_BUFFER,quadBuf);gl.vertexAttribPointer(0,2,gl.FLOAT,false,0,0);
+    gl.bindBuffer(gl.ARRAY_BUFFER,segBuf);gl.bufferData(gl.ARRAY_BUFFER,SEG.subarray(0,nSeg*9),gl.DYNAMIC_DRAW);
+    [[1,4,0],[2,1,16],[3,4,20]].forEach(function(a){     /* seg vec4 | wid float | col vec4, 36-byte stride */
+      gl.enableVertexAttribArray(a[0]);gl.vertexAttribPointer(a[0],a[1],gl.FLOAT,false,36,a[2]);inst.vertexAttribDivisorANGLE(a[0],1)});
+    inst.drawArraysInstancedANGLE(gl.TRIANGLE_STRIP,0,4,nSeg);
   }
   function frame(now){
     requestAnimationFrame(frame);
     if(lost)return;
     var dt=Math.min((now-(last||now))/1000,.1);last=now;
-    var tg=target(),k=reduce.matches?1:1-Math.exp(-dt*6);
-    if(Math.abs(tg-tilt)>1e-4){tilt+=(tg-tilt)*k;dirty=true}
-    if(!reduce.matches&&tilt>1e-3){t+=dt;dirty=true}   /* time only matters while tilted */
+    var p=progress(),tg=reduce.matches?0:MAX_TILT*Math.pow(Math.sin(Math.PI*p),.8);
+    if(Math.abs(tg-tilt)>1e-4){tilt+=(tg-tilt)*(reduce.matches?1:1-Math.exp(-dt*6));dirty=true}
+    if(!reduce.matches){t+=dt;dirty=true}   /* engine is always turning */
     if(!dirty)return;dirty=false;
-    gl.viewport(0,0,cv.width,cv.height);
-    gl.uniform2f(U.u_res,W,H);gl.uniform1f(U.u_scale,S);gl.uniform1f(U.u_scrollY,scrollY);
-    gl.uniform1f(U.u_tilt,tilt);gl.uniform1f(U.u_time,t);
-    for(var n in colors)gl.uniform3fv(U[n],colors[n]);
-    gl.drawArrays(gl.TRIANGLES,0,3);
+    nSeg=0;engine(dt,p);draw();
   }
 
-  try{if(!init())return}catch(e){console.warn('bg shader:',e);return}
+  try{if(!init())return}catch(e){console.warn('bg webgl:',e);return}
   root.classList.add('gl');
   size();theme();
   addEventListener('resize',size);
