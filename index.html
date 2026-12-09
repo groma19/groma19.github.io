@@ -25,6 +25,10 @@ body{margin:0;background:var(--paper);color:var(--ink);font:17px/1.6 var(--body)
   background-image:linear-gradient(var(--line) 1px,transparent 1px),linear-gradient(90deg,var(--line) 1px,transparent 1px);
   background-size:48px 48px;background-position:-1px -1px}
 body::before{content:"";position:fixed;inset:0;background:var(--paper);opacity:.9;z-index:-1}
+#bg{display:none;position:fixed;inset:0;width:100%;height:100%;z-index:-1;pointer-events:none}
+html.gl #bg{display:block}
+html.gl body{background-image:none}
+html.gl body::before{display:none}
 a{color:var(--blue);text-underline-offset:3px}
 a:focus-visible,button:focus-visible{outline:3px solid var(--amber);outline-offset:3px;border-radius:4px}
 .wrap{max-width:1080px;margin:0 auto;padding:0 24px}
@@ -82,6 +86,7 @@ footer{padding:28px 0 40px;color:var(--muted);font-size:14px;border-top:1px soli
 </style>
 </head>
 <body id="top">
+<canvas id="bg" aria-hidden="true"></canvas>
 <header class="nav"><div class="wrap">
   <a class="brand" href="#top"><b>Roman Ghughunishvili</b></a>
   <nav>
@@ -249,6 +254,94 @@ footer{padding:28px 0 40px;color:var(--muted);font-size:14px;border-top:1px soli
     requestAnimationFrame(draw);
   }
   requestAnimationFrame(draw);
+})();
+</script>
+<script>
+/* Background: blueprint grid rendered in WebGL. Scroll tilts it into a perspective floor
+   (flat at top and bottom of page, steepest mid-page). Falls back to the CSS grid. */
+(function(){
+  var root=document.documentElement,cv=document.getElementById('bg');
+  var reduce=matchMedia('(prefers-reduced-motion:reduce)'),dark=matchMedia('(prefers-color-scheme:dark)');
+  var VS='attribute vec2 p;void main(){gl_Position=vec4(p,0.,1.);}';
+  var FS=[
+    '#extension GL_OES_standard_derivatives : enable',
+    'precision highp float;',
+    'uniform vec2 u_res;uniform float u_scale,u_scrollY,u_tilt,u_time;',
+    'uniform vec3 u_paper,u_line,u_ink,u_accent;',
+    'const float CELL=48.;',
+    /* anti-aliased 1px lines; fades out where cells get too dense (avoids moire near the horizon) */
+    'float grid(vec2 g){vec2 w=max(fwidth(g),1e-4);vec2 d=abs(fract(g-.5)-.5)/w;',
+    '  return (1.-min(min(d.x,d.y),1.))*(1.-smoothstep(.06,.3,max(w.x,w.y)));}',
+    'void main(){',
+    '  vec2 px=vec2(gl_FragCoord.x,u_res.y*u_scale-gl_FragCoord.y)/u_scale;',
+    '  float x=px.x-u_res.x*.5,y=u_res.y*.5-px.y;',          /* centred, y up, css px */
+    '  float D=u_res.y,s=sin(u_tilt),c=cos(u_tilt);',
+    '  float den=c-y*s/D,vis=step(0.,den);den=max(den,1e-3);', /* den<=0: above the horizon */
+    '  float v=y/den,u=x*(1.+v*s/D);',                        /* screen -> plane coords */
+    '  u+=sin(v*.004+u_time*.4)*8.*s;',                      /* gentle bend, only when tilted */
+    '  vec2 g=vec2(u+u_res.x*.5,-v+u_res.y*.5+u_scrollY)/CELL;',
+    '  float fog=vis*smoothstep(0.,.25,den);',
+    '  vec3 col=u_paper;',
+    '  col=mix(col,u_line,grid(g)*.45*fog);',
+    '  col=mix(col,mix(u_line,u_ink,.18),grid(g/4.)*.75*fog);',
+    '  float hy=D*c/max(s,1e-3);',
+    '  col=mix(col,u_accent,exp(-abs(y-hy)/36.)*smoothstep(.5,1.1,u_tilt)*.22);',
+    '  gl_FragColor=vec4(col,1.);',
+    '}'].join('\n');
+  var MAX_TILT=1.25,gl,U,colors,lost=false,dirty=true,tilt=0,t=0,last=0,W=0,H=0,S=1;
+
+  function init(){
+    gl=cv.getContext('webgl',{alpha:false,antialias:false,depth:false,stencil:false,powerPreference:'low-power'});
+    if(!gl||!gl.getExtension('OES_standard_derivatives'))return false;
+    function sh(type,src){var o=gl.createShader(type);gl.shaderSource(o,src);gl.compileShader(o);
+      if(!gl.getShaderParameter(o,gl.COMPILE_STATUS))throw new Error(gl.getShaderInfoLog(o));return o}
+    var pr=gl.createProgram();
+    gl.attachShader(pr,sh(gl.VERTEX_SHADER,VS));gl.attachShader(pr,sh(gl.FRAGMENT_SHADER,FS));gl.linkProgram(pr);
+    if(!gl.getProgramParameter(pr,gl.LINK_STATUS))throw new Error(gl.getProgramInfoLog(pr));
+    gl.useProgram(pr);
+    gl.bindBuffer(gl.ARRAY_BUFFER,gl.createBuffer());   /* one oversized triangle covers the screen */
+    gl.bufferData(gl.ARRAY_BUFFER,new Float32Array([-1,-1,3,-1,-1,3]),gl.STATIC_DRAW);
+    var a=gl.getAttribLocation(pr,'p');gl.enableVertexAttribArray(a);gl.vertexAttribPointer(a,2,gl.FLOAT,false,0,0);
+    U={};['u_res','u_scale','u_scrollY','u_tilt','u_time','u_paper','u_line','u_ink','u_accent'].forEach(function(n){U[n]=gl.getUniformLocation(pr,n)});
+    return true;
+  }
+  function hex(v){v=v.trim().replace('#','');if(v.length===3)v=v.replace(/./g,'$&$&');
+    var n=parseInt(v,16);return[(n>>16&255)/255,(n>>8&255)/255,(n&255)/255]}
+  function theme(){var cs=getComputedStyle(root);
+    colors={u_paper:hex(cs.getPropertyValue('--paper')),u_line:hex(cs.getPropertyValue('--line')),
+            u_ink:hex(cs.getPropertyValue('--ink')),u_accent:hex(cs.getPropertyValue('--amber'))};dirty=true}
+  function size(){S=Math.min(devicePixelRatio||1,1.5);W=cv.clientWidth;H=cv.clientHeight;
+    cv.width=Math.round(W*S);cv.height=Math.round(H*S);dirty=true}
+  function target(){
+    if(reduce.matches)return 0;
+    var p=scrollY/Math.max(1,root.scrollHeight-innerHeight);
+    return MAX_TILT*Math.pow(Math.sin(Math.PI*Math.min(Math.max(p,0),1)),.8);
+  }
+  function frame(now){
+    requestAnimationFrame(frame);
+    if(lost)return;
+    var dt=Math.min((now-(last||now))/1000,.1);last=now;
+    var tg=target(),k=reduce.matches?1:1-Math.exp(-dt*6);
+    if(Math.abs(tg-tilt)>1e-4){tilt+=(tg-tilt)*k;dirty=true}
+    if(!reduce.matches&&tilt>1e-3){t+=dt;dirty=true}   /* time only matters while tilted */
+    if(!dirty)return;dirty=false;
+    gl.viewport(0,0,cv.width,cv.height);
+    gl.uniform2f(U.u_res,W,H);gl.uniform1f(U.u_scale,S);gl.uniform1f(U.u_scrollY,scrollY);
+    gl.uniform1f(U.u_tilt,tilt);gl.uniform1f(U.u_time,t);
+    for(var n in colors)gl.uniform3fv(U[n],colors[n]);
+    gl.drawArrays(gl.TRIANGLES,0,3);
+  }
+
+  try{if(!init())return}catch(e){console.warn('bg shader:',e);return}
+  root.classList.add('gl');
+  size();theme();
+  addEventListener('resize',size);
+  addEventListener('scroll',function(){dirty=true},{passive:true});
+  new MutationObserver(theme).observe(root,{attributes:true,attributeFilter:['data-theme']});
+  if(dark.addEventListener)dark.addEventListener('change',theme);
+  cv.addEventListener('webglcontextlost',function(e){e.preventDefault();lost=true;root.classList.remove('gl')});
+  cv.addEventListener('webglcontextrestored',function(){try{if(init()){lost=false;root.classList.add('gl');size()}}catch(e){}});
+  requestAnimationFrame(frame);
 })();
 </script>
 </body>
