@@ -257,7 +257,7 @@ footer{padding:28px 0 40px;color:var(--muted);font-size:14px;border-top:1px soli
   var MAX_TILT=1.25,MAX_SEG=4096,SEG=new Float32Array(MAX_SEG*9),nSeg=0;
   var gl,inst,gridP,gridU,lineP,lineU,triBuf,quadBuf,segBuf,colors,lost=false,dirty=true;
   var tilt=0,t=0,last=0,W=0,H=0,S=1;
-  var gt=0,ax=0,ay=0,ex=0,ey=0,eS=1,eW=1,eA=1;
+  var gt=0,ax=0,ay=0,ex=0,ey=0,eS=1,eW=1,eA=1,eK=0;
 
   /* ---------- GL setup ---------- */
   function sh(type,src){var o=gl.createShader(type);gl.shaderSource(o,src);gl.compileShader(o);
@@ -320,12 +320,19 @@ footer{padding:28px 0 40px;color:var(--muted);font-size:14px;border-top:1px soli
     x=lerp(x,narrow?W/2:c.left+c.width*.78,b);y=lerp(y,c.top+c.height/2,b);
     s=lerp(s,r.width,b);w=lerp(w,1,b);a=lerp(a,narrow?.3:.9,b*b);   /* darken late, once it is clear of the text above */
     ex=x;ey=y;eS=s;eW=w;eA=a;
+    eK=narrow?m:m*(1-b);   /* 1 while behind text (incl. contact on narrow screens): recolour so it doesn't read like text */
   }
   function engine(dt,p){
     if(!reduce.matches)gt+=dt*.84;   /* gears keep turning */
     place();
     ax=-.35;ay=.35+(reduce.matches?0:p*PI2);   /* one full turn from top to bottom of the page */
-    var ink=colors.u_ink,amber=colors.u_accent;
+    /* ink gears + red pistons in the hero and contact; behind the text the whole engine turns
+       grid gray (the theme's --line, nudged toward ink so it stays visible) and near-opaque,
+       so it reads as part of the blueprint rather than as text */
+    function mix3(a,b,k){return[lerp(a[0],b[0],k),lerp(a[1],b[1],k),lerp(a[2],b[2],k)]}
+    var gray=mix3(colors.u_line,colors.u_ink,colors.u_paper[0]<.5?.25:.12),
+        ink=mix3(colors.u_ink,gray,eK),amber=mix3(colors.u_accent,gray,eK);
+    eA=lerp(eA,.95,eK);
     G.forEach(function(g,i){
       if(i){var pg=G[g.p],u=(g.a-pg.th)/pg.s;g.th=g.a+Math.PI-g.s*(.5-u)}else g.th=gt;
       var c=Math.cos(g.th),sn=Math.sin(g.th);
