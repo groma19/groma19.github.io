@@ -3,8 +3,8 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Roman Ghughunishvili – Full-Stack Developer</title>
-<meta name="description" content="Full-Stack Developer with over 5 years of professional experience developing 3D-focused, performance-sensitive solutions. Current stack: TypeScript/JavaScript, React, Three.js, Node.js, Express.">
+<title>Roman Ghughunishvili – Software Engineer</title>
+<meta name="description" content="Software engineer with over 5 years of experience building 3D and web applications with React, Three.js, Node.js and AWS. Recently building RAG systems in Python.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,500;12..96,700;12..96,800&family=Hanken+Grotesk:wght@400;500;600&display=swap" rel="stylesheet">
@@ -54,9 +54,13 @@ h1{font:800 clamp(42px,7vw,84px)/.98 var(--head);letter-spacing:-.03em;margin:0 
 .stage{aspect-ratio:1/1;max-width:480px;width:100%;justify-self:end}
 section{padding:64px 0}
 h2{font:800 clamp(28px,4vw,40px)/1.1 var(--head);letter-spacing:-.02em;margin:0 0 32px}
-.job{display:grid;grid-template-columns:200px 1fr;gap:32px;margin-bottom:8px}
+.job{display:grid;grid-template-columns:200px 1fr;gap:32px;margin-bottom:40px}
+.job:last-child{margin-bottom:0}
 .job .when{font:600 15px var(--head);color:var(--muted);padding-top:6px}
 .job h3{font:700 24px/1.2 var(--head);margin:0}
+.job h4{font:700 18px/1.3 var(--head);margin:20px 0 0}
+.tag{font:600 11px/1 var(--body);text-transform:uppercase;letter-spacing:.06em;color:var(--amber);border:1px solid currentColor;border-radius:999px;padding:3px 8px;margin-left:6px;vertical-align:3px}
+.skillgrid{display:grid;grid-template-columns:1fr 1fr;column-gap:48px}
 .job .proj{color:var(--muted);margin:4px 0 16px}
 ul.ach{margin:0;padding:0;list-style:none}
 ul.ach li{position:relative;padding:0 0 12px 22px}
@@ -76,7 +80,7 @@ footer{padding:28px 0 40px;color:var(--muted);font-size:14px}
 @media (max-width:820px){
   .hero{grid-template-columns:1fr;padding-top:40px;min-height:0}
   .stage{justify-self:center}
-  .job,.cols{grid-template-columns:1fr;gap:8px}
+  .job,.cols,.skillgrid{grid-template-columns:1fr;gap:8px}
   .cols{gap:16px}
       .nav nav a.hide{display:none}
 }
@@ -101,9 +105,9 @@ footer{padding:28px 0 40px;color:var(--muted);font-size:14px}
   <div class="hero">
     <div>
       <h1>Roman Ghughunishvili</h1>
-      <p class="role">Full-Stack Developer</p>
-      <p class="lead" style="margin-bottom:12px">Full-Stack Developer with over 5 years of professional experience developing 3D-focused, performance-sensitive solutions. My academic background is in Data Science and Machine Learning.</p>
-      <p class="lead"><strong style="color:var(--ink)">Current stack:</strong> TypeScript/JavaScript, React, Three.js, Node.js, Express.</p>
+      <p class="role">Software Engineer</p>
+      <p class="lead" style="margin-bottom:12px">Software engineer with over 5 years of experience building 3D and web applications. I turn engineering data into real-time 3D geometry and CAD exports, and lately build RAG systems in Python, with evaluation sets to measure retrieval and answer quality.</p>
+      <p class="lead"><strong style="color:var(--ink)">Current stack:</strong> TypeScript, React, Three.js, Node.js, Python, FastAPI, AWS.</p>
       <div class="cta">
         <a class="btn main" href="#contact">Get in touch</a>
         <a class="btn" href="https://www.linkedin.com/in/groma19" target="_blank" rel="noopener">LinkedIn profile</a>
@@ -115,18 +119,44 @@ footer{padding:28px 0 40px;color:var(--muted);font-size:14px}
   <section id="experience">
     <h2>Experience</h2>
     <article class="job">
+      <div class="when">Mar 2026 – Present</div>
+      <div>
+        <h3>Software Engineer (Independent)</h3>
+        <h4>Floor Plan Intelligence <span class="tag">In progress</span></h4>
+        <p class="proj">Question answering over CAD floor plans. Python, ezdxf, shapely, Three.js.</p>
+        <ul class="ach">
+          <li>Building a tool that reads DXF floor plans, extracts walls, doors and windows, measures wall lengths, rooms and areas, and renders the plan in 3D.</li>
+          <li>Adding an LLM layer that answers questions about a plan through tool calls into the geometry code, so the model picks the tool and the code does the math. Evaluating against hand-checked answers.</li>
+        </ul>
+        <h4>Lecture Search</h4>
+        <p class="proj">Local question answering over university lectures. Python, FastAPI, pgvector, Whisper, Ollama.</p>
+        <ul class="ach">
+          <li>Built a search engine over 214 hours of MIT and Stanford lectures that answers with per-sentence citations and links to the exact moment in the video.</li>
+          <li>Designed a resumable transcription, chunking and embedding pipeline for 216 videos, processing about 17 hours of audio per hour on one consumer GPU.</li>
+          <li>Built an evaluation set: the right moment was in the top 5 results for 90% of 70 test questions, and all 10 unanswerable questions were correctly declined.</li>
+        </ul>
+      </div>
+    </article>
+    <article class="job">
+      <div class="when">Dec 2025 – Feb 2026</div>
+      <div>
+        <h3>Career break</h3>
+        <p class="proj">Planned break after five years at Ozorix.</p>
+      </div>
+    </article>
+    <article class="job">
       <div class="when">Nov 2020 – Nov 2025</div>
       <div>
-        <h3>Fullstack Web Developer (specialized on 3D), Ozorix</h3>
-        <p class="proj">A 3D visualization application and a platform for modifying and sharing 3D projects. Built with Three.js, React and AWS.</p>
+        <h3>Software Engineer (3D, Web), Ozorix</h3>
+        <p class="proj">3D visualization platform for modifying and sharing engineering projects. TypeScript, React, Three.js, Node.js, AWS.</p>
         <ul class="ach">
-          <li>Designed and extended geometric algorithms that generate, manipulate and process complex figures from engineering data.</li>
-          <li>Implemented export of scene-to-2D projections to DXF for CAD workflows.</li>
-          <li>Redesigned model generation for real-time visualization of large object sets, raising performance from below 10 FPS to over 60 FPS.</li>
-          <li>Developed interactive 3D tooling for object manipulation: dynamic parameter editing, transformation and visualization controls, and stencil plane configuration.</li>
-          <li>Built complex UI components, including tables, forms and paginated views with custom keyboard navigation, plus responsive, data-driven content generation.</li>
-          <li>Helped design and maintain a service layer using the repository pattern, centralizing API access, caching, data normalization and validation. This improved code reuse and cut redundant network requests.</li>
-          <li>Maintained the AWS deployment pipeline (S3, CloudFormation, Route 53, Serverless Framework) with infrastructure as code for automated, repeatable deployments.</li>
+          <li>Made real-time viewing of large engineering models possible by redesigning model generation, raising performance from under 10 FPS to over 60 FPS.</li>
+          <li>Built the system that turns engineering data into complex 3D geometry.</li>
+          <li>Delivered 3D-to-2D projection export to DXF, so users could take models straight into CAD workflows.</li>
+          <li>Built interactive 3D editing tools: parameter editing, transformations, visualization controls, stencil planes.</li>
+          <li>Co-designed a service layer (repository pattern) that centralized API access, caching, data normalization and validation, cutting redundant network requests and duplicated code.</li>
+          <li>Maintained the AWS deployment pipeline as infrastructure as code (S3, CloudFormation, Route 53, Serverless).</li>
+          <li>Built data-heavy UI components (tables, forms, paginated views) with custom keyboard navigation.</li>
         </ul>
       </div>
     </article>
@@ -134,7 +164,12 @@ footer{padding:28px 0 40px;color:var(--muted);font-size:14px}
 
   <section id="skills">
     <h2>Skills &amp; tech</h2>
-    <div class="chips"><span>TypeScript/JavaScript</span><span>RESTful APIs</span><span>Software Architecture</span><span>Design Patterns</span><span>Programming Paradigms</span><span>Computational Geometry</span><span>Infrastructure as Code</span><span>CI/CD</span><span>Node.js</span><span>Express</span><span>Three.js</span><span>React.js</span><span>Zustand</span><span>React Router</span><span>Linux</span><span>Git</span><span>Claude Code</span></div>
+    <div class="skillgrid">
+      <div class="group"><h3>3D &amp; geometry</h3><div class="chips"><span>Three.js</span><span>Geometry from engineering data</span><span>3D-to-2D projection</span><span>DXF/CAD export</span></div></div>
+      <div class="group"><h3>Web</h3><div class="chips"><span>TypeScript/JavaScript</span><span>React</span><span>Next.js</span><span>React Native</span><span>Zustand</span><span>Node.js</span><span>Express</span><span>NestJS</span><span>HTML</span><span>CSS</span></div></div>
+      <div class="group"><h3>Backend &amp; data</h3><div class="chips"><span>Python</span><span>FastAPI</span><span>SQL</span><span>PostgreSQL</span><span>SQLModel</span><span>Alembic</span><span>Redis</span><span>NoSQL</span><span>REST APIs</span></div></div>
+      <div class="group"><h3>Cloud &amp; tooling</h3><div class="chips"><span>AWS (S3, CloudFormation, Route 53)</span><span>Docker</span><span>Linux</span><span>Git</span><span>CI/CD</span><span>IaC</span><span>Claude Code</span></div></div>
+    </div>
   </section>
 
   <section id="education">
