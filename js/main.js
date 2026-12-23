@@ -228,10 +228,14 @@ const Stage = (() => {
     if (blast > REBUILD) { blast = heat = boot = 0; boomEl.classList.remove('go'); }
   }
 
-  function runEngine(e, end, dt) {
-    if (!calm()) { theta += lerp(3.4, 40, rev * rev) * dt; redline(dt); } else blast = heat = 0;
-    boot = calm() ? 9 : boot + dt * .55;
+  function revive(dt) {
+    if (calm()) { blast = heat = 0; boot = 9; } else { redline(dt); boot += dt * .55; }
     if (!blast && boot > .7) Sound.start();
+  }
+
+  function runEngine(e, end, dt) {
+    if (!calm()) theta += lerp(3.4, 40, rev * rev) * dt;
+    revive(dt);
     age = calm() ? 9 : age + dt * .55;
     const wall = e;
     let hot = null, fall = 0;
@@ -246,7 +250,7 @@ const Stage = (() => {
     for (const l of Engine.letters) {
       const was = l.hot;
       l.hot = l === hot;
-      if (l.hot && !was && !calm()) { l.kick = .42; fire(l); if (performance.now() - mouse.at < 90) Sound.stab(); }
+      if (l.hot && !was && !calm()) { l.kick = .42; fire(l); if (speed < 40 && performance.now() - mouse.at < 90) Sound.stab(); }
     }
     root.classList.toggle('on-letter', !!hot);
     Engine.frame({ theta, e, boot, time, rev, dt, still: calm(), low: end, fall, age, wall });
@@ -295,8 +299,7 @@ const Stage = (() => {
     lastY = y;
     rev = damp(rev, still0 ? 0 : throttle ? 1 : clamp(speed / 5200) * .45, throttle ? 2.4 : 1.5, dt);
     turn += dt * (still0 ? 0 : .05 + rev * 1.6);
-    const roll = throttle || still0 ? 0 : Math.pow(clamp((speed - 60) / 3600), .7) * .9;
-    Sound.drive(throttle ? 1 : roll, clamp((heat - .5) / .5), 1 - Math.min(clamp((y - introEnd) / H), 1 - clamp((y + H - contactTop) / H)), roll > 0 ? 1 : 0);
+    Sound.drive(throttle ? 1 : 0, clamp((heat - .5) / .5), 1 - Math.min(clamp((y - introEnd) / H), 1 - clamp((y + H - contactTop) / H)));
     mouse.sx = damp(mouse.sx, mouse.nx, 4, dt); mouse.sy = damp(mouse.sy, mouse.ny, 4, dt);
 
     const e1 = clamp((y - introEnd - H * .04) / (H * .96 - introEnd)), e2 = 1 - clamp((y + H - contactTop - H * .12) / (H * .8)), end = e2 < 1, e = Math.min(e1, e2);
@@ -319,7 +322,7 @@ const Stage = (() => {
     const goal = engineOn && (!info || e < .999 && (end || e1 < .8)) ? enginePose(e, end) : scenePose(info || { yaw: -.5, pitch: .4, r: 9 });
     const k = still0 ? 1e3 : engineOn ? 6 : 2.6;
     for (const p in goal) cam[p] = damp(cam[p], goal[p], k, dt);
-    if (engineOn) { drag.yaw *= .9; drag.pitch *= .9; }
+    if (engineOn) { drag.yaw *= .9; drag.pitch *= .9; } else if (Sound.down) revive(dt);
 
     const limit = Scenes.limit(scene);
     capClock += dt;
@@ -356,10 +359,8 @@ const Stage = (() => {
   function header(y) {
     const x = 30 + clamp(y / Math.max(1, pageEnd)) * (W - 60), under = worldAt(y + 60);
     pinion.style.transform = `translateX(${x.toFixed(2)}px) rotate(${(-x / (120 / TAU)).toFixed(4)}rad)`;
-    if (rack.dataset.world !== under) { rack.dataset.world = under; Sound.shift(y > headerY); }
-    headerY = y;
+    if (rack.dataset.world !== under) rack.dataset.world = under;
   }
-  let headerY = 0;
   const rack = $('.rack');
   const pinion = $('#pinion'), lists = $$('.track').map(t => ({ plate: t.querySelector('.plate, .stretch'), items: [...t.querySelectorAll('.ach li')] }));
   function fade() {
@@ -418,7 +419,8 @@ const Stage = (() => {
   keys.addEventListener('keydown', e => { if (scene === 'table' && Scenes.key(scene, e.key)) { e.preventDefault(); dirty = true; } });
 
   addEventListener('pointermove', e => {
-    mouse.x = e.clientX; mouse.y = e.clientY; mouse.inside = e.pointerType === 'mouse'; mouse.at = performance.now();
+    if (e.clientX !== mouse.x || e.clientY !== mouse.y) mouse.at = performance.now();
+    mouse.x = e.clientX; mouse.y = e.clientY; mouse.inside = e.pointerType === 'mouse';
     if (mouse.inside) { mouse.nx = e.clientX / W * 2 - 1; mouse.ny = e.clientY / H * 2 - 1; }
     dirty = true;
   }, { passive: true });

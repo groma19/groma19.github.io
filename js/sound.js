@@ -99,6 +99,7 @@ registerProcessor('motor', class extends AudioWorkletProcessor {
 
   return {
     get on() { return on; },
+    get down() { return on && blown; },
     toggle() {
       on = !on;
       clearTimeout(nap);
@@ -112,18 +113,17 @@ registerProcessor('motor', class extends AudioWorkletProcessor {
       });
       return on;
     },
-    drive(gas, over, near, tow) {
+    drive(gas, over, near) {
       if (!on || !motor || blown) return;
       const now = performance.now();
       if (gas > .06) touched = now;
-      const quiet = now - touched > 5000, key = [gas, over, tow, near].map(v => Math.round(v * 40)).join() + quiet;
+      const quiet = now - touched > 5000, key = [gas, over, near].map(v => Math.round(v * 40)).join() + quiet;
       if (key === last) return;
       last = key;
-      motor.set({ gas, over, tow });
+      motor.set({ gas, over });
       glide(engine.gain, lerp(.62, 1, near) * (quiet ? .4 : 1), quiet ? .8 : .06);
-      glide(muffle.frequency, lerp(gas > .06 ? 6500 : 2600, 16000, near), .12);
+      glide(muffle.frequency, lerp(2600, 16000, near), .12);
     },
-    shift(up) { if (on && motor && !blown) motor.set({ shift: up ? 1 : -1 }); },
     stab() { if (on && motor && !blown) { touched = performance.now(); motor.set({ stab: 1 }); } },
     boom() {
       if (!on || !blast) return;

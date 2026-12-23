@@ -11,15 +11,10 @@ function Motor(rate, spec) {
   const amp = new Float32Array(N), late = new Float32Array(N), bias = Float32Array.from({ length: N }, () => bell() * .16);
   const tape = [new Float32Array(SIZE), new Float32Array(SIZE)], flow = [0, 0], eddy = [0, 0], gust = [0, 0], rest = [0, 0], out = [0, 0], bangs = [];
   let mode = 'off', rpm = 0, pedal = 0, gas = 0, over = 0, theta = 0, slot = -1, head = 0, inc = 0;
-  let load = 0, cut = 0, flare = 0, spin = 0, lifted = 9, lift = false, crackle = 0, hunt = 0, drift = 0, tow = 0, slip = 0, slipTo = 0, up = false;
+  let load = 0, cut = 0, flare = 0, spin = 0, lifted = 9, lift = false, crackle = 0, hunt = 0, drift = 0;
   let shake = 0, hiss = 0, steep = 0, force = 0, level = 0, whirr = 0, mesh = 0, beat = 0, chug = 0, grind = 0, dust = 0, heave = 1, thump = 0;
 
   const bang = (side, size, long) => { if (bangs.length < 16) bangs.push({ side, size, long, age: 0, grit: 0, deep: 700 + 1500 * S.rand() }); };
-  function shift(raise) {
-    if (mode !== 'run' || slip > 0 || rpm < S.idle * 2) return;
-    slip = .12; up = raise; slipTo = raise ? rpm * .66 : Math.min(S.red * .96, rpm * 1.3);
-    if (raise) cut = .085; else flare = .2;
-  }
   function control() {
     const dt = STEP / rate, k = rpm / S.red, kick = Math.min(1, flare * 3.4);
     gas += (pedal - gas) * Math.min(1, dt * (pedal > gas ? 24 : 20));
@@ -33,13 +28,7 @@ function Motor(rate, spec) {
       drift += (noise() * 260 - drift) * dt * 3;
       hunt += (drift - hunt) * dt * 9;
       const hold = Math.max(0, Math.min(.32, (S.idle + hunt - rpm) * .0036)), push = cut > 0 ? 0 : Math.max(gas, hold, kick * .8);
-      rpm += (push * S.pull * (1 - tow * .35) * (1.02 - .66 * k + over * .55) - S.drag * (.07 + .98 * k) * (1 - push * .5)) * dt;
-      if (tow && rpm > S.red * .93) shift(true);
-      if (slip > 0) {
-        slip -= dt;
-        rpm += (slipTo - rpm) * dt * 24;
-        if (slip <= 0 && up) { bang(0, S.crack * 1.1, .007); bang(1, S.crack * .9, .01); }
-      }
+      rpm += (push * S.pull * (1.02 - .66 * k + over * .55) - S.drag * (.07 + .98 * k) * (1 - push * .5)) * dt;
       rpm = Math.max(420, rpm);
       if (rpm > S.red * (1 + over * .36)) { cut = S.gap * (.5 + S.rand()); if (S.rand() < .6) bang(+(S.rand() < .5), S.crack * (.3 + .9 * S.rand()), .004 + S.rand() * .008); }
     } else if (mode === 'die') {
@@ -49,8 +38,7 @@ function Motor(rate, spec) {
     lifted = gas > .18 ? 0 : lifted + dt;
     lift = mode === 'run' && lifted > .03 && !flare && rpm > S.idle * 1.75;
     crackle = lift ? S.pops * (20 + 16 * Math.exp(-lifted * 1.8)) / (rpm / 120 * N) : 0;
-    const spark = mode === 'run' && slip <= 0 ? 1 : cut > 0 ? 0 : +(mode === 'run');
-    load += (spark * (.3 + .7 * Math.max(gas, kick)) * (lift ? S.coast : 1) - load) * .3;
+    load += (+(mode === 'run') * (.3 + .7 * Math.max(gas, kick)) * (lift ? S.coast : 1) - load) * .3;
     const push = load * Math.min(1, .1 + k * 1.5);
     steep = S.steep * (S.blunt + push) * scale;
     shake = S.shake * (S.stir * Math.min(1, k * 2) + push) * scale;
@@ -124,10 +112,8 @@ function Motor(rate, spec) {
     set(m) {
       if (m.gas !== undefined) pedal = m.gas;
       if (m.over !== undefined) over = m.over;
-      if (m.tow !== undefined) tow = m.tow;
-      if (m.shift) shift(m.shift > 0);
       if (m.stab && mode === 'run') flare = Math.max(flare, .13);
-      if (m.start) { mode = 'crank'; spin = beat = chug = 0; rpm = 60; pedal = gas = over = tow = cut = slip = 0; }
+      if (m.start) { mode = 'crank'; spin = beat = chug = 0; rpm = 60; pedal = gas = over = cut = 0; }
       if (m.kill) mode = 'die';
       if (m.stop) mode = 'off';
     }
