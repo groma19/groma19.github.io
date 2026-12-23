@@ -25,7 +25,7 @@
     <a class="hide" href="#skills">Skills</a>
     <a class="hide" href="#education">Education</a>
     <a href="#contact">Contact</a>
-    <button id="sound" class="round gl-only" aria-label="Engine sound" aria-pressed="false"></button>
+    <button id="sound" class="round gl-only" aria-label="Engine and sound" aria-pressed="false"></button>
     <button id="theme" class="round js-only" aria-label="Toggle light and dark theme"></button>
   </nav>
   <svg id="pinion" aria-hidden="true"></svg>
@@ -40,7 +40,11 @@
       <p class="lead">Software engineer with over 6 years of experience building 3D and web applications. I turn engineering data into real-time 3D geometry and CAD exports, and lately build RAG systems in Python, with evaluation sets to measure retrieval and answer quality.</p>
       <div class="cta">
         <a class="btn main" href="#contact">Get in touch</a>
-        <button class="btn gl-only" id="rev" type="button">Hold to rev</button>
+        <div class="controls gl-only">
+          <button class="btn" id="start" type="button">Start engine</button>
+          <button class="btn" id="rev" type="button" aria-disabled="true" aria-describedby="need">Hold to rev</button>
+          <p id="need">Start the engine first</p>
+        </div>
       </div>
     </div>
   </section>

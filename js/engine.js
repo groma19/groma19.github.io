@@ -48,13 +48,13 @@ const Engine = (() => {
   }
 
   function frame(s) {
-    const { theta, e, boot, time, rev, dt, still, low, fall = 0, age = boot, wall = e } = s;
+    const { theta, e, boot, time, rev, dt, still, low, pulse = 1, fall = 0, age = boot, wall = e } = s;
     const E = smoother(e), far = e * e * 9;
     const drop = (k, d) => { const t = clamp((boot - d) / .34); return (t >= 1 ? 0 : (1 - backOut(t)) * 9 + (t <= 0 ? 30 : 0)) - fall * (.7 + hash(k + 60) * .6); };
 
     for (const row of rows) {
       const heat = row.letters.map(l => { l.heat = damp(l.heat, l.hot ? 1 : 0, 9, dt); return 1 + l.heat * 1.15; });
-      const wave = still ? 0 : .1 + rev * .12;
+      const wave = still ? 0 : (.1 + rev * .12) * pulse;
       fit(row, heat.map((h, i) => h * (1 + Math.sin(time * .9 + i * .72 + (row.type === 'cam' ? 2 : 0)) * wave)));
       const n = row.n, y0 = row.y;
       if (row.type === 'crank') {

@@ -8,7 +8,7 @@ const Stage = (() => {
   root.classList.add('js');
 
   let W = 1, H = 1, wide = true, tops = [], marks = [], slots = {}, contactTop = 1e9, pageEnd = 0, live = false, lost = false, dirty = true;
-  let last = 0, time = 0, theta = 1.2, rev = 0, throttle = false, heat = 0, blast = 0, boot = 0, age = 0, turn = 0, lastY = 0, speed = 0;
+  let last = 0, time = 0, theta = 1.2, rev = 0, throttle = false, heat = 0, blast = 0, boot = 0, age = 0, turn = 0, lastY = 0, speed = 0, spun = 0, jolt = 0, pull = 0, rush = 0, pulse = 0, running = false, caught = false;
   let scene = '', since = 0, lit, capClock = 0, introEnd = 0;
   const cam = { yaw: -.3, pitch: .13, px: Math.log(60), x: 0, y: 3.8, z: 0, sx: 0, sy: 0, fov: FOV, sr: 12, line: 1 };
   const drag = { yaw: 0, pitch: 0, vy: 0, vp: 0, on: false };
@@ -215,7 +215,7 @@ const Stage = (() => {
 
   const REBUILD = 1.75;
   function redline(dt) {
-    heat = throttle && !blast ? heat + dt / 3.6 : Math.max(0, heat - dt * 1.4);
+    heat = throttle && Sound.live ? heat + dt / 3.6 : Math.max(0, heat - dt * 1.4);
     revBtn.style.setProperty('--heat', clamp(heat).toFixed(3));
     if (heat >= 1 && !blast) {
       blast = .001;
@@ -234,7 +234,7 @@ const Stage = (() => {
   }
 
   function runEngine(e, end, dt) {
-    if (!calm()) theta += lerp(3.4, 40, rev * rev) * dt;
+    if (!calm()) theta += Sound.rpm * .0045 * dt;
     revive(dt);
     age = calm() ? 9 : age + dt * .55;
     const wall = e;
@@ -250,13 +250,14 @@ const Stage = (() => {
     for (const l of Engine.letters) {
       const was = l.hot;
       l.hot = l === hot;
-      if (l.hot && !was && !calm()) { l.kick = .42; fire(l); if (speed < 40 && performance.now() - mouse.at < 90) Sound.stab(); }
+      if (l.hot && !was && !calm()) { l.kick = .42; if (running) fire(l); if (speed < 40 && performance.now() - mouse.at < 90) Sound.stab(); }
     }
     root.classList.toggle('on-letter', !!hot);
-    Engine.frame({ theta, e, boot, time, rev, dt, still: calm(), low: end, fall, age, wall });
+    Engine.frame({ theta, e, boot, time, rev, dt, still: calm(), low: end, pulse, fall, age, wall });
+    if (caught) for (const l of Engine.letters) { l.kick = .3; Smoke.add(l.X + Math.random() - .5, l.row.y + 4.1, -1.3, .7 + Math.random() * .7, Math.random() < .35 ? MAT.dark : MAT.dim, Math.random() * 2 - 1, 2.4 + Math.random()); }
     if (!calm() && boot > 1.1 && e < .35) for (const l of Engine.letters) {
       const t = Math.floor(l.th / TAU);
-      if (l.turn !== undefined && t !== l.turn && l.row.type === 'crank' && (t + l.i) % 2 === 0) fire(l);
+      if (running && l.turn !== undefined && t !== l.turn && l.row.type === 'crank' && (t + l.i) % 2 === 0) fire(l);
       l.turn = t;
     }
   }
@@ -285,6 +286,18 @@ const Stage = (() => {
       }
     };
   })();
+  function spool(raw, dt) {
+    Sound.tick(raw);
+    const rpm = Sound.rpm, was = running;
+    running = Sound.live;
+    jolt = damp(jolt, clamp((Math.abs(rpm - spun) / Math.max(raw, .004) - 800) / 3000) * .6, 12, dt);
+    pulse = damp(pulse, rpm > 1 ? 1 : 0, 2, dt);
+    pull = damp(pull, clamp((rpm - 1300) / 6900), 8, dt);
+    rush = damp(rush, clamp(speed / 5200) * .45, 1.5, dt);
+    rev = Math.max(pull, rush * pulse);
+    spun = rpm;
+    caught = running && !was;
+  }
   const worldAt = y => worlds[Math.max(0, tops.filter(t => t < y).length - 1)].dataset.world;
   function frame(now) {
     requestAnimationFrame(frame);
@@ -297,7 +310,7 @@ const Stage = (() => {
     time += dt;
     speed = still0 ? 0 : damp(speed, Math.abs(y - lastY) / Math.max(dt, .004), 8, dt);
     lastY = y;
-    rev = damp(rev, still0 ? 0 : throttle ? 1 : clamp(speed / 5200) * .45, throttle ? 2.4 : 1.5, dt);
+    if (still0) rev = jolt = 0; else spool(raw, dt);
     turn += dt * (still0 ? 0 : .05 + rev * 1.6);
     Sound.drive(throttle ? 1 : 0, clamp((heat - .5) / .5), 1 - Math.min(clamp((y - introEnd) / H), 1 - clamp((y + H - contactTop) / H)));
     mouse.sx = damp(mouse.sx, mouse.nx, 4, dt); mouse.sy = damp(mouse.sy, mouse.ny, 4, dt);
@@ -331,7 +344,7 @@ const Stage = (() => {
       Scenes.tick(capClock);
       const step = limit ? capClock : dt;
       capClock = 0;
-      matrices(rev + heat * heat * 1.4 + (blast ? Math.exp(-blast * 3.2) * 9 : 0));
+      matrices(rev + jolt + heat * heat * 1.4 + (blast ? Math.exp(-blast * 3.2) * 9 : 0));
       Render.reset();
       if (engineOn) runEngine(e, end, dt);
       Tips.tint(worldAt(y + H * .5));
@@ -392,7 +405,7 @@ const Stage = (() => {
   const LOUD = '<path d="M3 9v6h4l5 4.5v-15L7 9z" fill="currentColor"/><path d="M15.5 8.5a5 5 0 0 1 0 7M18.3 5.7a9 9 0 0 1 0 12.6" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" fill="none"/>';
   const MUTE = '<path d="M3 9v6h4l5 4.5v-15L7 9z" fill="currentColor"/><path d="M16 9.5l5 5M21 9.5l-5 5" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/>';
 
-  const themeBtn = $('#theme'), soundBtn = $('#sound'), revBtn = $('#rev'), boomEl = $('#boom');
+  const themeBtn = $('#theme'), soundBtn = $('#sound'), startBtn = $('#start'), revBtn = $('#rev'), controls = $('.controls'), boomEl = $('#boom');
   const showTheme = () => icon(themeBtn, isDark() ? SUNNY : MOON);
   themeBtn.addEventListener('click', () => {
     const flip = () => { root.dataset.theme = isDark() ? 'light' : 'dark'; showTheme(); if (live) readPalette(); };
@@ -405,13 +418,29 @@ const Stage = (() => {
   still.addEventListener('change', () => { dirty = true; });
   showTheme();
   icon(soundBtn, MUTE);
-  soundBtn.addEventListener('click', () => { const on = Sound.toggle(); soundBtn.setAttribute('aria-pressed', on); icon(soundBtn, on ? LOUD : MUTE); });
+  function power() {
+    const on = Sound.toggle(!calm() && (blast || boot < .7));
+    if (!on) gas(false);
+    icon(soundBtn, on ? LOUD : MUTE);
+    soundBtn.setAttribute('aria-pressed', on);
+    startBtn.textContent = on ? 'Stop engine' : 'Start engine';
+    revBtn.setAttribute('aria-disabled', !on);
+    revBtn.setAttribute('aria-describedby', on ? '' : 'need');
+    controls.classList.remove('ask');
+    dirty = true;
+  }
+  soundBtn.addEventListener('click', power);
+  startBtn.addEventListener('click', power);
   $('#yr').textContent = new Date().getFullYear();
 
   const gas = on => { throttle = on; revBtn.classList.toggle('held', on); dirty = true; };
-  revBtn.addEventListener('pointerdown', e => { revBtn.setPointerCapture(e.pointerId); gas(true); });
+  function press() {
+    if (Sound.on) return gas(true);
+    controls.classList.remove('ask'); void controls.offsetWidth; controls.classList.add('ask');
+  }
+  revBtn.addEventListener('pointerdown', e => { revBtn.setPointerCapture(e.pointerId); press(); });
   for (const t of ['pointerup', 'pointercancel', 'lostpointercapture', 'blur']) revBtn.addEventListener(t, () => gas(false));
-  revBtn.addEventListener('keydown', e => { if (e.key === ' ' || e.key === 'Enter') { e.preventDefault(); gas(true); } });
+  revBtn.addEventListener('keydown', e => { if (e.key === ' ' || e.key === 'Enter') { e.preventDefault(); if (!e.repeat) press(); } });
   revBtn.addEventListener('keyup', () => gas(false));
   revBtn.addEventListener('contextmenu', e => e.preventDefault());
 
