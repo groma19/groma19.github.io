@@ -100,18 +100,18 @@ const Parts = (() => {
 
   function crank(R) {
     const w = builder('x');
-    w.prism([...arc(R, 0, .2, -1.35, 1.35, 10), ...arc(0, 0, .46, 1.95, TAU - 1.95, 14)], -.5, .5);
+    w.prism([...arc(R, 0, .23, -1.35, 1.35, 10), ...arc(0, 0, .55, 1.95, TAU - 1.95, 14)], -.5, .5);
     define('web', w.v, w.ix);
     const c = builder('x');
-    c.prism([...arc(.24, 0, .13, -1.1, 1.1, 8), ...arc(0, 0, .24, 1.35, TAU - 1.35, 18)], -.5, .5);
+    c.prism([...arc(.29, 0, .16, -1.1, 1.1, 8), ...arc(0, 0, .29, 1.35, TAU - 1.35, 18)], -.5, .5);
     define('cam', c.v, c.ix);
   }
 
   function rod(L) {
     const b = builder('x');
-    b.ring(circle(.27, 28), circle(.13, 28), -.5, .5, 0);
-    b.ring(circle(.17, 24, L), circle(.075, 24, L), -.5, .5, 0);
-    b.prism([[.2, -.13], [L - .12, -.085], [L - .12, .085], [.2, .13]], -.26, .26, 1);
+    b.ring(circle(.29, 28), circle(.14, 28), -.5, .5, 0);
+    b.ring(circle(.19, 24, L), circle(.08, 24, L), -.5, .5, 0);
+    b.prism([[.21, -.15], [L - .13, -.1], [L - .13, .1], [.21, .15]], -.26, .26, 1);
     define('rod', b.v, b.ix);
   }
 

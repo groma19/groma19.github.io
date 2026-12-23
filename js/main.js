@@ -59,12 +59,12 @@ const Stage = (() => {
 
   const YAW = -.3, PITCH = .13;
   function fitEngine(s) {
-    const w = Engine.width / 2, cy = Math.cos(YAW), sy = Math.sin(YAW), cp = Math.cos(PITCH), sp = Math.sin(PITCH), F = H / (2 * Math.tan(FOV / 2)), my = Engine.top / 2;
+    const [left, right] = Engine.span, cy = Math.cos(YAW), sy = Math.sin(YAW), cp = Math.cos(PITCH), sp = Math.sin(PITCH), F = H / (2 * Math.tan(FOV / 2)), my = Engine.top / 2;
     const room = [s.w - W * (wide ? .05 : .03), s.h - (wide ? 34 : 16)];
-    let px = room[0] / Engine.width, box;
+    let px = room[0] / (right - left), box;
     for (let k = 0; k < 10; k++) {
       box = [1e9, 1e9, -1e9, -1e9];
-      for (const x of [-w - .75, w + (Engine.kind === 'wide' ? 1.1 : .3)]) for (const y of [0, Engine.top]) for (const z of [-.6, .8]) {
+      for (const x of [left, right]) for (const y of [0, Engine.top]) for (const z of [-.6, .8]) {
         const d = F / px - (x * sy * cp + (y - my) * sp + z * cy * cp), X = (x * cy - z * sy) * F / d, Y = -(-x * sy * sp + (y - my) * cp - z * cy * sp) * F / d;
         box = [Math.min(box[0], X), Math.min(box[1], Y), Math.max(box[2], X), Math.max(box[3], Y)];
       }
@@ -208,7 +208,7 @@ const Stage = (() => {
   })();
 
   function fire(l) {
-    const deck = l.row.y + 4.1;
+    const deck = l.row.roof - .5;
     Smoke.add(l.X + (Math.random() - .5) * .3, deck, -1 - Math.random() * .5, .34 + rev * .75, rev > .55 && Math.random() < .4 ? MAT.a : MAT.dim, rev * -1.2, 1.7 + rev * 2.6);
     if (rev > .5) l.kick = Math.max(l.kick, rev * .16);
   }
@@ -222,7 +222,7 @@ const Stage = (() => {
       gas(false);
       Sound.boom();
       boomEl.classList.remove('go'); void boomEl.offsetWidth; boomEl.classList.add('go');
-      for (const l of Engine.letters) for (let i = 0; i < 4; i++) Smoke.add(l.X + (Math.random() - .5) * 1.4, l.y + Math.random() * 1.4, Math.random() * 1.6, .9 + Math.random() * 1.3, [MAT.a, MAT.dim, MAT.dark, MAT.paper][i], (Math.random() - .5) * 9, 3 + Math.random() * 5);
+      for (const l of Engine.letters) for (let i = 0; i < 11; i++) Smoke.add(l.X + (Math.random() - .5) * 2.4, l.y + Math.random() * l.row.cap, Math.random() * 1.6, .9 + Math.random() * 1.3, [MAT.a, MAT.dim, MAT.dark, MAT.paper][i % 4], (Math.random() - .5) * 9, 3 + Math.random() * 5);
     }
     if (blast) blast += dt;
     if (blast > REBUILD) { blast = heat = boot = 0; boomEl.classList.remove('go'); }
@@ -254,10 +254,13 @@ const Stage = (() => {
     }
     root.classList.toggle('on-letter', !!hot);
     Engine.frame({ theta, e, boot, time, rev, dt, still: calm(), low: end, pulse, fall, age, wall });
-    if (caught) for (const l of Engine.letters) { l.kick = .3; Smoke.add(l.X + Math.random() - .5, l.row.y + 4.1, -1.3, .7 + Math.random() * .7, Math.random() < .35 ? MAT.dark : MAT.dim, Math.random() * 2 - 1, 2.4 + Math.random()); }
+    if (caught) for (const l of Engine.letters) {
+      l.kick = .3;
+      for (let i = 0; i < 3; i++) Smoke.add(l.X + (Math.random() - .5) * 2, l.row.roof - .5, -1.3, .7 + Math.random() * .7, Math.random() < .35 ? MAT.dark : MAT.dim, Math.random() * 2 - 1, 2.4 + Math.random());
+    }
     if (!calm() && boot > 1.1 && e < .35) for (const l of Engine.letters) {
       const t = Math.floor(l.th / TAU);
-      if (running && l.turn !== undefined && t !== l.turn && l.row.type === 'crank' && (t + l.i) % 2 === 0) fire(l);
+      if (running && l.turn !== undefined && t !== l.turn) fire(l);
       l.turn = t;
     }
   }
