@@ -86,7 +86,7 @@ const Engine = (() => {
         add('rod', X, y0 - E * .25 + drop(l.k, d) + R * c, R * sn + E * .5, quat(1, 0, 0, Math.asin(-R * sn / L)), l.arm * 1.15, 1, 1, MAT.dim, id + .23);
         const up = y0 + pin + E * (.5 + .25 * (i % 2)) + drop(l.k, d + .04);
         add('cyl', X, up, E * 1.1, Q0, Math.min(l.half * 1.4, 1.1), .18, .18, MAT.dark, id + .29);
-        add('box', X, up + .16, 0, Q0, l.half * 1.88, .26, row.deep * .96, MAT.a, id + .31);
+        add('box', X, up + .16, 0, Q0, l.half * 1.88, .26, row.deep * .96, MAT.c, id + .31);
         add('box', X, up + .13, 0, Q0, l.half * 1.92, .045, row.deep * 1.02, MAT.dark, id + .37);
         l.y = y0 + pin + SEAT + l.kick + E * (1.15 + .6 * Math.sin(i * 1.7)) + far * (hash(l.k) - .2) + drop(l.k, d + .09);
         l.z = E * (1.6 + 2.4 * hash(l.k + 3)) + far * hash(l.k + 5) * 1.6;

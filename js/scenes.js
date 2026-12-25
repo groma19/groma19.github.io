@@ -51,7 +51,7 @@ const Scenes = (() => {
           if (kind !== 'o') piece(c - w / 2, s, H * .84, H, th * h, MAT.paper, .5); else piece(c - w / 2, s, H * .9, H, th * h, MAT.paper, .5);
           if (kind === 'w') {
             piece(c - w / 2, s, 0, Math.max(.02, H * .34), th * Math.max(.35, h), MAT.paper, .5);
-            piece(c - w / 2, s, H * .34 + .001, Math.max(.05, H * .84), .07, MAT.a, .62 + c * .01);
+            piece(c - w / 2, s, H * .34 + .001, Math.max(.05, H * .84), .07, MAT.c, .62 + c * .01);
           }
           if (kind === 'd') {
             const hx = ax + ux * (c - w / 2), hz = az + uz * (c - w / 2), a = 1.15 * (.55 + .45 * h), dx = ux * Math.cos(a) + uz * Math.sin(a), dz = uz * Math.cos(a) - ux * Math.sin(a);
@@ -64,7 +64,7 @@ const Scenes = (() => {
       for (let i = 0; i < 10; i++) {
         const [x0, z0] = bay[i], [x1, z1] = bay[i + 1], b = (y0, y1, w, mat, id) => beam(x0 - X, (y0 + y1) / 2, z0 - Z, x1 - X, (y0 + y1) / 2, z1 - Z, w, y1 - y0, mat, id);
         b(0, Math.max(.03, H * .3), OUT * .8, MAT.paper, .52);
-        b(H * .3 + .001, Math.max(.05, H * .86), .07, MAT.a, .66 + i * .01);
+        b(H * .3 + .001, Math.max(.05, H * .86), .07, MAT.c, .66 + i * .01);
         b(H * .86, H + .002, OUT * .8 * Math.max(.2, h), MAT.paper, .52);
         if (i) put(x0 - X, H / 2, z0 - Z, .12, H, .12, Q0, MAT.paper, .55);
       }
@@ -174,7 +174,7 @@ const Scenes = (() => {
           const c = i % 10, r = Math.floor(i / 10), k = calm ? 1 : clamp((t - 1.3 - i * .05) / .55), ok = !miss.has(i), hop = Math.sin(k * P), e = smooth(k);
           const beat = calm ? 0 : Math.pow(Math.max(0, Math.sin(t * 1.6 - c * .35 - r * .35)), 12) * .35 * (t > 6 ? 1 : 0);
           const h = k < .5 ? .5 : ok ? .86 : .22;
-          put((c - 4.5) * 1.08, h / 2 + hop * 1.5 + (ok ? beat : 0), (r - 3) * 1.08 - 1.1, .86, h, .86, pitchQ(e * P), k < .5 ? MAT.dim : ok ? MAT.a : MAT.dark);
+          put((c - 4.5) * 1.08, h / 2 + hop * 1.5 + (ok ? beat : 0), (r - 3) * 1.08 - 1.1, .86, h, .86, pitchQ(e * P), k < .5 ? MAT.dim : ok ? MAT.paper : MAT.dark);
           if (k >= .5 && ok) done++;
         }
         let no = 0;
