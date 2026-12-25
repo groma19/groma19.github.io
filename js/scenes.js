@@ -6,6 +6,28 @@ const Scenes = (() => {
   let since = 0;
   const ramp = (t, a, d) => smooth((t - a) / d);
 
+  const block = (X, Z, x0, z0, x1, z1, y0, y1, mat, id) => put((x0 + x1) / 2 - X, (y0 + y1) / 2, (z0 + z1) / 2 - Z, x1 - x0, Math.max(.001, y1 - y0), z1 - z0, Q0, mat, id);
+  function wall(X, Z, tall, h, th, ax, az, bx, bz, holes, ext) {
+    const H = Math.max(.04, tall * h), L = Math.hypot(bx - ax, bz - az), ux = (bx - ax) / L, uz = (bz - az) / L;
+    const piece = (s, e, y0, y1, w, mat, id) => { if (e - s < 1e-3) return; const x0 = ax + ux * s, z0 = az + uz * s, x1 = ax + ux * e, z1 = az + uz * e; block(X, Z, Math.min(x0, x1) - uz * w / 2, Math.min(z0, z1) - ux * w / 2, Math.max(x0, x1) + uz * w / 2, Math.max(z0, z1) + ux * w / 2, y0, y1, mat, id); };
+    let s = -ext;
+    for (const [kind, c, w] of holes) {
+      piece(s, c - w / 2, 0, H, th, MAT.paper, .5);
+      s = c + w / 2;
+      if (kind !== 'o') piece(c - w / 2, s, H * .84, H, th * h, MAT.paper, .5); else piece(c - w / 2, s, H * .9, H, th * h, MAT.paper, .5);
+      if (kind === 'w') {
+        piece(c - w / 2, s, 0, Math.max(.02, H * .34), th * Math.max(.35, h), MAT.paper, .5);
+        piece(c - w / 2, s, H * .34 + .001, Math.max(.05, H * .84), .07, MAT.c, .62 + c * .01);
+      }
+      if (kind === 'd') {
+        const hx = ax + ux * (c - w / 2), hz = az + uz * (c - w / 2), a = 1.15 * (.55 + .45 * h), dx = ux * Math.cos(a) + uz * Math.sin(a), dz = uz * Math.cos(a) - ux * Math.sin(a);
+        const y = Math.max(.04, H * .83) / 2;
+        put(hx + dx * w / 2 - X, y, hz + dz * w / 2 - Z, w, y * 2, .07, yaw(Math.atan2(-dz, dx)), MAT.b, .7 + c * .01);
+      }
+    }
+    piece(s, L + ext, 0, H, th, MAT.paper, .5);
+  }
+
   const plan = (() => {
     const OUT = .3, IN = .16, TALL = 2.5, X = 6.4, Z = 4;
     const walls = [
@@ -34,33 +56,14 @@ const Scenes = (() => {
     }
     const order = [4, 0, 2, 1, 3];
     let picked = 0, at = 0, hold = 3.6;
-    const slab = (x0, z0, x1, z1, y0, y1, mat, id) => put((x0 + x1) / 2 - X, (y0 + y1) / 2, (z0 + z1) / 2 - Z, x1 - x0, Math.max(.001, y1 - y0), z1 - z0, Q0, mat, id);
+    const slab = (...a) => block(X, Z, ...a);
     const line = (x0, z0, x1, z1, y, w, mat) => beam(x0 - X, y, z0 - Z, x1 - X, y, z1 - Z, w, w, mat);
 
     function frame(t, dt, calm) {
       const h = v.rise, H = Math.max(.04, TALL * h), ask = v.ask;
       slab(-.15, -.15, 12.15, 8.15, -.06, .015, MAT.dim, .3);
       for (let i = 0; i < 20; i++) { const z = 4 + (i - 9.5) * .19, r = Math.sqrt(Math.max(0, 1.92 * 1.92 - (z - 4) * (z - 4))); slab(12.1, z - .096, 12 + r, z + .096, -.06, .015, MAT.dim, .3); }
-      for (const [ax, az, bx, bz, th, holes] of walls) {
-        const L = Math.hypot(bx - ax, bz - az), ux = (bx - ax) / L, uz = (bz - az) / L;
-        const piece = (s, e, y0, y1, w, mat, id) => { if (e - s < 1e-3) return; const x0 = ax + ux * s, z0 = az + uz * s, x1 = ax + ux * e, z1 = az + uz * e; slab(Math.min(x0, x1) - uz * w / 2, Math.min(z0, z1) - ux * w / 2, Math.max(x0, x1) + uz * w / 2, Math.max(z0, z1) + ux * w / 2, y0, y1, mat, id); };
-        let s = -th / 2 * (th === OUT ? 1 : 0);
-        for (const [kind, c, w] of holes) {
-          piece(s, c - w / 2, 0, H, th, MAT.paper, .5);
-          s = c + w / 2;
-          if (kind !== 'o') piece(c - w / 2, s, H * .84, H, th * h, MAT.paper, .5); else piece(c - w / 2, s, H * .9, H, th * h, MAT.paper, .5);
-          if (kind === 'w') {
-            piece(c - w / 2, s, 0, Math.max(.02, H * .34), th * Math.max(.35, h), MAT.paper, .5);
-            piece(c - w / 2, s, H * .34 + .001, Math.max(.05, H * .84), .07, MAT.c, .62 + c * .01);
-          }
-          if (kind === 'd') {
-            const hx = ax + ux * (c - w / 2), hz = az + uz * (c - w / 2), a = 1.15 * (.55 + .45 * h), dx = ux * Math.cos(a) + uz * Math.sin(a), dz = uz * Math.cos(a) - ux * Math.sin(a);
-            const y = Math.max(.04, H * .83) / 2;
-            put(hx + dx * w / 2 - X, y, hz + dz * w / 2 - Z, w, y * 2, .07, yaw(Math.atan2(-dz, dx)), MAT.b, .7 + c * .01);
-          }
-        }
-        piece(s, L + (th === OUT ? th / 2 : 0), 0, H, th, MAT.paper, .5);
-      }
+      for (const [ax, az, bx, bz, th, holes] of walls) wall(X, Z, TALL, h, th, ax, az, bx, bz, holes, th === OUT ? th / 2 : 0);
       for (let i = 0; i < 10; i++) {
         const [x0, z0] = bay[i], [x1, z1] = bay[i + 1], b = (y0, y1, w, mat, id) => beam(x0 - X, (y0 + y1) / 2, z0 - Z, x1 - X, (y0 + y1) / 2, z1 - Z, w, y1 - y0, mat, id);
         b(0, Math.max(.03, H * .3), OUT * .8, MAT.paper, .52);
@@ -339,7 +342,7 @@ const Scenes = (() => {
           u += w + .13; k++;
         }
       }
-      ['S3', 'CloudFormation', 'Route 53', 'Serverless'].forEach((name, l) => {
+      ['storage', 'infrastructure', 'domains', 'functions'].forEach((name, l) => {
         const y = .35 + l * 1.32;
         let sum = 0;
         for (let i = 0; i < 16; i++) {
@@ -455,34 +458,173 @@ const Scenes = (() => {
   };
 
   const room = (() => {
-    const kit = {
-      sofa: [[0, .32, 0, 2.5, .44, 1, 'b'], [0, .86, -.38, 2.5, .72, .26, 'b'], [-1.16, .6, .02, .26, .5, 1, 'b'], [1.16, .6, .02, .26, .5, 1, 'b'], [-.5, .6, .06, .92, .16, .72, 'paper'], [.5, .6, .06, .92, .16, .72, 'paper']],
-      desk: [[0, .84, 0, 1.7, .1, .8, 'a'], [-.75, .4, -.3, .1, .8, .1, 'dark'], [.75, .4, -.3, .1, .8, .1, 'dark'], [-.75, .4, .3, .1, .8, .1, 'dark'], [.75, .4, .3, .1, .8, .1, 'dark'], [0, 1.24, -.18, .8, .5, .06, 'dark'], [0, .94, -.18, .24, .1, .2, 'dark']],
-      lamp: [[0, .05, 0, .6, .1, .6, 'dark'], [0, 1.1, 0, .08, 2.1, .08, 'dark'], [0, 2.25, 0, .7, .5, .7, 'a']],
-      shelf: [[0, 1.15, 0, 1.3, .08, .5, 'dark'], [0, .1, 0, 1.3, .08, .5, 'dark'], [0, 2.2, 0, 1.3, .08, .5, 'dark'], [-.65, 1.15, 0, .08, 2.2, .5, 'dark'], [.65, 1.15, 0, .08, 2.2, .5, 'dark'], ...Array.from({ length: 9 }, (_, i) => [-.48 + i % 5 * .22, i < 5 ? .45 : 1.5, 0, .15, .5 + hash(i) * .28, .36, ['a', 'b', 'c', 'paper'][i % 4]])],
-      plant: [[0, .22, 0, .5, .44, .5, 'a'], [0, .9, 0, .08, 1, .08, 'dark'], [-.22, 1.2, .1, .5, .34, .36, 'c'], [.2, 1.45, -.06, .5, .38, .42, 'c'], [0, 1.78, .02, .42, .36, .4, 'c']]
+    const S = 1.4, COLS = 5, ROWS = 3, E = COLS * S / 2, TOP = ROWS * S, FLY = .85;
+    const KINDS = {
+      brick: Array.from({ length: 5 }, (_, r) => (r % 2 ? [[-.25, .5], [.25, .5]] : [[-.375, .25], [0, .5], [.375, .25]]).map(([u, w], n) => [u, .4 - r * .2, w - .035, .165, .1 + hash(r * 3 + n) * .05, 'b'])).flat(),
+      planks: [[0, .34, 1, .1], [-.19, 0, .6, .15], [.31, 0, .36, .12], [0, -.34, 1, .1]].map(([u, v, w, d]) => [u, v, w - .02, .305, d, 'c']),
+      tiles: Array.from({ length: 9 }, (_, n) => [(n % 3 - 1) / 3, (1 - Math.floor(n / 3)) / 3, .305, .305, .09, n % 2 ? 'dark' : 'paper']),
+      slats: Array.from({ length: 6 }, (_, n) => [(n - 2.5) / 6, 0, .09, .98, .17, 'dark']),
+      panels: [[0, .43, .94, .08, .12, 'paper'], [0, -.43, .94, .08, .12, 'paper'], [-.43, 0, .08, .78, .12, 'paper'], [.43, 0, .08, .78, .12, 'paper'], [0, 0, .54, .54, .08, 'c']]
     };
-    const slots = [[2.6, 1.6, -P / 2], [-2.4, -2.5, 0], [.1, -2.4, 0], [-2.4, 1.2, P / 2], [.2, 1.9, P], [2.7, -1.2, -P / 2], [-1.9, 2.5, P]];
-    const items = Object.keys(kit).map((k, i) => ({ k, s: i, from: i, at: -9 }));
-    let turn = 0, next = 3, seeZ = 1, seeX = 1;
-    const shift = (it, t) => { const free = slots.map((_, i) => i).filter(i => !items.some(o => o.s === i)); if (!free.length) return; it.from = it.s; it.s = free[Math.floor(hash(turn * 3.7 + 2) * free.length)]; it.at = t; turn++; };
+    const NAMES = Object.keys(KINDS), FRAME = [[0, .47, 1, .06, .24, 'a'], [0, -.47, 1, .06, .24, 'a'], [-.47, 0, .06, .88, .24, 'a'], [.47, 0, .06, .88, .24, 'a']];
+    const LOOKS = [['bbppb', 'bb  b', 'mmmmm', 'ssppp', 'ssttt', 'mmmmm'], ['ppppp', 'ss  s', 'bbbbb', 'tmtmt', 'mtmtm', 'bbbbb']].map(l => l.join('').split('').map(k => ({ b: 'brick', p: 'planks', t: 'tiles', s: 'slats', m: 'panels' })[k]));
+    const FACE = [Q0, yaw(-P / 2)], FLAT = pitchQ(-P / 2), spot = n => [(n - 2) * 1.42 - .1, 2.75];
+    const cells = LOOKS[0].map((k, i) => { const w = i < COLS * ROWS ? 0 : 1, u = (i % COLS - 2) * S, y = (ROWS - .5 - Math.floor(i / COLS) % ROWS) * S; return { i, w, y, x: w ? E : u, z: w ? u : -E, open: !!k, kind: '', was: '', at: -9 }; });
+    let auto = true, look = 0, next = 2, brush = 'brick', held = null, seeX = 1, seeZ = 1;
+
+    const turn = ([a, b, c, w], x, y, z) => { const tx = 2 * (b * z - c * y), ty = 2 * (c * x - a * z), tz = 2 * (a * y - b * x); return [x + w * tx + b * tz - c * ty, y + w * ty + c * tx - a * tz, z + w * tz + a * ty - b * tx]; };
+    const mix = (a, b, e) => { const q = a.map((v, i) => lerp(v, b[i], e)), l = Math.hypot(...q); return q.map(v => v / l); };
+    const tile = (list, x, y, z, q, size, id, tall = 1) => list.forEach(([u, v, w, h, d, m], n) => { const p = turn(q, u * size, v * size, d / 2); put(x + p[0], (y + p[1]) * tall, z + p[2], w * size, h * size * tall, d, q, MAT[m], .4 + (id * 13 + n * 3) % 97 * .006); });
+
+    function cover(c, kind, t) { if (c.kind === kind) return; c.was = c.kind; c.kind = kind; c.at = t; }
+    function decorate(t) {
+      if (t < next) return;
+      const want = LOOKS[look], c = NAMES.flatMap(k => cells.filter(c => c.open && want[c.i] === k && c.kind !== k))[0];
+      if (!c) { look = (look + 1) % LOOKS.length; next = t + 3.6; return; }
+      next = t + (want[c.i] === brush ? .24 : .75);
+      brush = want[c.i];
+      cover(c, brush, t);
+    }
+    function pick(x, y) {
+      for (const w of [0, 1]) {
+        const p = Stage.onPlane(x, y, w ? 0 : 2, w ? E : -E);
+        if (!p || (w ? seeX : seeZ) < .5) continue;
+        const c = Math.floor((p[w ? 2 : 0] + E) / S), r = Math.floor((TOP - p[1]) / S);
+        if (c >= 0 && c < COLS && r >= 0 && r < ROWS) return cells[(w * ROWS + r) * COLS + c];
+      }
+      return null;
+    }
+    function sample(x, y) {
+      const p = Stage.onPlane(x, y, 1, .2);
+      return p ? NAMES.find((_, n) => Math.abs(p[0] - spot(n)[0]) < .66 && Math.abs(p[2] - spot(n)[1]) < .66) : null;
+    }
+
     return {
+      enter() { held = null; next = 2; for (const c of cells) { c.at = -9; c.was = ''; } },
       frame(t, dt, calm) {
-        put(0, -.1, 0, 7.6, .2, 7.2, Q0, MAT.dim, .3); put(.2, .02, .3, 3.6, .04, 2.8, Q0, MAT.a, .33);
-        const grow = calm ? 1 : ramp(t, .6, 1);
-        seeZ = damp(seeZ, Stage.eye[2] > -3.6 ? 1 : .08, 7, dt); seeX = damp(seeX, Stage.eye[0] < 3.8 ? 1 : .08, 7, dt);
-        const w = grow * seeZ, side = grow * seeX;
-        for (const [a, b, c, d] of [[-3.8, -1.3, 0, 3.4], [1.5, 3.8, 0, 3.4], [-1.3, 1.5, 0, 1.1], [-1.3, 1.5, 2.6, 3.4]]) put((a + b) / 2, (c + d) / 2 * w, -3.7, b - a, (d - c) * w, .2, Q0, MAT.paper, .4);
-        put(.1, 1.85 * w, -3.7, 2.8, 1.5 * w, .05, Q0, MAT.b, .43); put(.1, 1.85 * w, -3.68, .08, 1.5 * w, .12, Q0, MAT.paper, .45);
-        put(3.9, 1.7 * side, -.05, .2, 3.4 * side, 7.5, Q0, MAT.paper, .47);
-        if (!calm && t > next) { shift(items[turn % items.length], t); next = t + 2.3; }
-        if (next - t > 4) next = t + 2;
-        for (const it of items) {
-          const k = calm ? 1 : clamp((t - it.at) / 1.25), e = smooth(k), a = slots[it.from], b = slots[it.s], x = lerp(a[0], b[0], e), z = lerp(a[1], b[1], e), up = Math.sin(clamp(k) * P) * 1.9, r = lerp(a[2], b[2], e), q = yaw(r), c = Math.cos(r), s = Math.sin(r), sq = k > .93 ? 1 - .12 * Math.sin((k - .93) / .07 * P) : 1;
-          kit[it.k].forEach((f, n) => put(x + f[0] * c + f[2] * s, up + f[1] * sq, z - f[0] * s + f[2] * c, f[3], f[4] * sq, f[5], q, MAT[f[6]], .5 + (items.indexOf(it) * 17 + n) * .0049));
+        if (calm && auto) { cells.forEach(c => { if (c.open) c.kind = LOOKS[0][c.i]; }); auto = false; }
+        if (auto) decorate(t);
+        const grow = calm ? 1 : ramp(t, .5, 1);
+        seeZ = damp(seeZ, Stage.eye[2] > -E ? 1 : .06, 7, dt); seeX = damp(seeX, Stage.eye[0] < E ? 1 : .06, 7, dt);
+        const back = grow * seeZ, side = grow * seeX, F = E + .2;
+        put(0, -.1, 0, F * 2, .2, F * 2, Q0, MAT.dim, .3);
+        for (const [a, b, c, d] of [[-E, -S / 2, 0, TOP], [S * 1.5, F, 0, TOP], [-S / 2, S * 1.5, 0, S], [-S / 2, S * 1.5, S * 2, TOP]]) put((a + b) / 2, (c + d) / 2 * back, -E - .1, b - a, (d - c) * back, .2, Q0, MAT.paper, .32);
+        put(E + .1, TOP / 2 * side, 0, .2, TOP * side, E * 2, Q0, MAT.paper, .34);
+        put(S / 2, S * 1.5 * back, -E - .1, S * 2, S * back, .05, Q0, MAT.c, .36);
+        for (const [x, y, w, h] of [[.5, 1.04, 2.1, .1], [.5, 1.96, 2.1, .1], [-.5, 1.5, .1, 1], [1.5, 1.5, .1, 1], [.5, 1.5, .07, .9]]) put(x * S, y * S * back, -E, w * S, h * S * back, .26, Q0, MAT.paper, .38);
+        const over = Stage.mouse.inside ? pick(Stage.mouse.x, Stage.mouse.y) : null;
+        for (const c of cells) {
+          const k = calm ? 1 : clamp((t - c.at) / FLY), tall = c.w ? side : back, q = FACE[c.w];
+          if (c.was && k < 1) { const s = c.kind ? k < .86 ? 1 : 0 : 1 - smooth(k * 1.6); if (s) tile(KINDS[c.was], c.x, c.y, c.z, q, S * s, c.i, tall); }
+          if (!c.kind) continue;
+          if (k >= 1) { tile(KINDS[c.kind], c.x, c.y, c.z, q, S, c.i, tall); continue; }
+          const e = smoother(k), [x, z] = spot(NAMES.indexOf(c.kind));
+          tile(KINDS[c.kind], lerp(x, c.x, e), lerp(.5, c.y, e) + Math.sin(e * P) * .7, lerp(z, c.z, e), mix(FLAT, q, smooth(k * 1.15)), lerp(1.15, S, e), c.i);
         }
+        if (over && over.open) tile(FRAME, over.x, over.y, over.z, FACE[over.w], S, 40, over.w ? side : back);
+        NAMES.forEach((n, i) => {
+          const [x, z] = spot(i), up = n === brush ? .3 : .06;
+          put(x, up / 2, z, 1.27, up, 1.27, Q0, n === brush ? MAT.a : MAT.dark, .31 + i * .012);
+          tile(KINDS[n], x, up, z, FLAT, 1.15, 50 + i);
+          if (n === brush && grow > .9) tip('kind', n, x, up, z + .64, '', 0, 22);
+        });
       },
-      click(x, y, t) { const p = Stage.onPlane(x, y, 1, .5); if (!p) return; const it = items.map(i => ({ i, d: Math.hypot(slots[i.s][0] - p[0], slots[i.s][1] - p[2]) })).sort((a, b) => a.d - b.d)[0]; if (it.d < 1.7 && t - it.i.at > 1.3) { shift(it.i, t); next = t + 3; } }
+      grab(x, y) {
+        const n = sample(x, y), c = n ? null : pick(x, y);
+        if (n) { brush = n; auto = false; return true; }
+        if (!c || !c.open) return false;
+        held = { c, kind: c.kind === brush ? '' : brush };
+        return true;
+      },
+      pull(x, y) {
+        if (!held) return;
+        const c = pick(x, y);
+        if (!c || !c.open || c === held.c && !held.moved) return;
+        if (!held.moved) { held.moved = true; auto = false; cover(held.c, held.kind, now); }
+        cover(c, held.kind, now);
+      },
+      drop(ok) {
+        if (held && ok && !held.moved) { auto = false; cover(held.c, held.kind, now); }
+        held = null;
+      }
+    };
+  })();
+
+  const draft = (() => {
+    const { W, D, SAMPLE } = Draft, X = W / 2, Z = D / 2, TALL = 2.3;
+    const slab = (...a) => block(X, Z, ...a), out = ['rooms', 'area', 'walls'].map(k => document.querySelector(`#tally [data-key="${k}"]`)), save = document.querySelector('#plan-dxf'), again = document.querySelector('#again');
+    let held = null, demo = 0, begun = 0, low = 1, ghost = null, shown = null;
+    const cell = (x, y, loose) => {
+      const p = Stage.onPlane(x, y, 1, 0);
+      if (!p) return null;
+      const a = Math.floor(p[0] + X), b = Math.floor(p[2] + Z);
+      return loose ? [clamp(a, 0, W - 1), clamp(b, 0, D - 1)] : a >= 0 && b >= 0 && a < W && b < D ? [a, b] : null;
+    };
+    function tally() {
+      const p = shown = Draft.plan;
+      [p.rooms.length, p.area, p.walls].forEach((n, i) => { out[i].textContent = n; });
+      save.disabled = !p.rooms.length;
+      again.textContent = p.rooms.length ? 'Clear the grid' : 'Show the example';
+    }
+    function sample(calm) {
+      if (calm) { for (const r of SAMPLE) Draft.add(r, -9); demo = -1; return null; }
+      const n = demo - 1, q = now - begun - 1.7 - n * 1.35, r = SAMPLE[n];
+      if (q < 0) return null;
+      if (q > .85) { Draft.add(r, now); demo = n + 1 < SAMPLE.length ? demo + 1 : -1; return null; }
+      const e = smooth(q / .7);
+      return [r[0], r[1], lerp(r[0] + 1, r[2], e), lerp(r[1] + 1, r[3], e)];
+    }
+    again.addEventListener('click', () => {
+      if (Draft.plan.rooms.length) { Draft.clear(); demo = -1; }
+      else if (Stage.calm()) sample(true);
+      else { demo = 1; begun = now - 1.2; }
+      held = null;
+      tally();
+      Stage.touch();
+    });
+    return {
+      enter() {
+        held = ghost = null;
+        if (demo >= 0) { Draft.clear(); demo = 1; begun = 0; } else Draft.settle();
+      },
+      frame(t, dt, calm) {
+        const make = demo > 0 ? sample(calm) : null, want = held ? held.moved ? Draft.box(held.a, held.b) : null : make;
+        if (Draft.plan !== shown) tally();
+        ghost = want && ghost && !calm ? ghost.map((g, i) => damp(g, want[i], 24, dt)) : want && [...want];
+        low = calm ? 1 : damp(low, ghost ? .3 : 1, 9, dt);
+        const { runs, rooms } = Draft.plan, grow = id => !id ? 0 : calm ? 1 : backOut((t - Draft.born(id)) / .75), hover = Stage.mouse.inside && !ghost ? cell(Stage.mouse.x, Stage.mouse.y) : null, over = hover ? Draft.at(...hover) : 0;
+        slab(-.4, -.4, W + .4, D + .4, -.12, 0, MAT.dim, .1);
+        for (let i = 0; i <= W; i++) slab(i - .02, 0, i + .02, D, 0, .012, MAT.hatch, .1);
+        for (let i = 0; i <= D; i++) slab(0, i - .02, W, i + .02, 0, .012, MAT.hatch, .1);
+        rooms.forEach(r => r.floor.forEach(f => slab(...f, 0, .05, r.id === over ? MAT.a : MAT.dark, .3)));
+        for (const r of runs) wall(X, Z, TALL, low * Math.max(grow(r.a), grow(r.b)), r.th, r.ax, r.az, r.bx, r.bz, r.holes, r.th / 2);
+        if (hover && !over) slab(hover[0] + .08, hover[1] + .08, hover[0] + .92, hover[1] + .92, 0, .06, MAT.a, .8);
+        if (ghost) {
+          const [x0, z0, x1, z1] = ghost, w = Math.round(x1 - x0), d = Math.round(z1 - z0), y = .3 * TALL + .12;
+          slab(x0, z0, x1, z1, y, y + .14, MAT.a, .8);
+          for (const x of [x0 + .08, x1 - .08]) for (const z of [z0 + .08, z1 - .08]) slab(x - .08, z - .08, x + .08, z + .08, 0, y, MAT.a, .85);
+          tip('big', w * d + ' m²', (x0 + x1) / 2 - X, y + .2, (z0 + z1) / 2 - Z, 'big');
+          tip('w', w + ' m', (x0 + x1) / 2 - X, y, z1 + .5 - Z); tip('d', d + ' m', x0 - .6 - X, y, (z0 + z1) / 2 - Z);
+        } else for (const r of rooms) if (grow(r.id) > .6) tip('r' + r.id, r.area + ' m²', r.c[0] - X, .1, r.c[1] - Z, 'area');
+        if (!rooms.length && !ghost && demo < 0) tip('go', 'Drag here to draw a room', 0, .2, 0, 'ask');
+      },
+      holds: (x, y) => !!cell(x, y),
+      grab(x, y) {
+        const a = cell(x, y);
+        if (!a) return false;
+        demo = -1;
+        held = { a, b: a, x, y, moved: false };
+        return true;
+      },
+      pull(x, y) {
+        if (!held) return;
+        held.b = cell(x, y, true) || held.b;
+        if (Math.hypot(x - held.x, y - held.y) > 7) held.moved = true;
+      },
+      drop(ok) {
+        if (held && ok) { if (held.moved) Draft.add(Draft.box(held.a, held.b), now); else if (Draft.at(...held.a)) Draft.remove(Draft.at(...held.a)); }
+        held = null;
+      }
     };
   })();
 
@@ -496,11 +638,12 @@ const Scenes = (() => {
     service: { ...service, order: 'x', cam: { yaw: -.5, pitch: .7, r: 7, x: .5, y: .8, sway: .1 }, rest: 8 },
     stack: { ...stack, order: 'i', cam: { yaw: -.2, pitch: .3, r: 6.3, y: 2.7, ox: -.06 }, rest: 6 },
     table: { ...table, order: 'i', cam: { yaw: -.38, pitch: .92, r: 5.9 }, rest: 9 },
+    draft: { ...draft, order: 'r', cam: { yaw: -.4, pitch: .9, r: 8.9, y: .4, drop: .07, sway: .05, fine: 1 }, rest: 9 },
     net: { ...net, order: 'x', cam: { yaw: -.55, pitch: .2, r: 5.9, y: 3.1, fine: 1 }, rest: 2 },
     market: { ...market, order: 'r', cam: { yaw: -.65, pitch: .3, r: 6.6, y: 3, fine: 1 }, rest: 2 },
     ripple: { ...ripple, order: 'r', cam: { yaw: -.75, pitch: .62, r: 6.8, y: 1, sway: .1 }, rest: 2 },
     snake: { ...snake, order: 'i', cam: { yaw: -.35, pitch: .62, r: 5, y: .6 }, rest: 2 },
-    room: { ...room, order: 'i', cam: { yaw: -.68, pitch: .5, r: 5.7, x: .4, y: 1.2, sway: .08 }, rest: 2 }
+    room: { ...room, order: 'i', cam: { yaw: -.68, pitch: .36, r: 5.9, x: .1, y: 1.75, z: .1, sway: .08, fine: 1 }, rest: 2 }
   };
   const VIEW = {
     'plan:rise': { yaw: -.55, pitch: .82, r: 8.2, x: -.7, y: .6, drop: 0, sway: .1 }, 'plan:ask': { yaw: .4, pitch: .92, r: 7.8, x: .1, y: 1, drop: 0, sway: .1 },
@@ -512,7 +655,7 @@ const Scenes = (() => {
     'plan:rise': { rise: 1, dims: 1 }, 'plan:ask': { rise: .42, ask: 1 }, 'hall:search': { search: 1 },
     'tower:data': { sheet: 1, shift: 1.9 }, 'tower:edit': { cut: 1 }
   };
-  let now = 0, capOn = true, capAt = 0, frames = 0, clock = 0, shown = '';
+  let now = 0, grip = null, capOn = true, capAt = 0, frames = 0, clock = 0, shown = '';
   const form = n => FORMS[n.split(':')[0]] ? n.split(':')[0] : '';
   Object.assign(v, BASE, { twist: shape.twist, taper: shape.taper });
   Object.assign(goal, BASE);
@@ -557,6 +700,10 @@ const Scenes = (() => {
       Swarm.end(dt, calm, true);
     },
     click(name, x, y) { const f = FORMS[form(name)]; if (f && f.click) f.click(x, y, now); },
+    holds(name, x, y) { const f = FORMS[form(name)]; return !!(f && f.holds && f.holds(x, y)); },
+    grab(name, x, y) { const f = FORMS[form(name)]; grip = f && f.grab && f.grab(x, y) ? f : null; return !!grip; },
+    pull(x, y) { if (grip) grip.pull(x, y); },
+    drop(ok) { if (grip) grip.drop(ok); grip = null; },
     key(name, k) { const f = FORMS[form(name)]; return !!(f && f.key && f.key(k)); }
   };
 })();

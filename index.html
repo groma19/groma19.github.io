@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Roman Ghughunishvili – Software Engineer</title>
-<meta name="description" content="Software engineer with over 6 years of experience building 3D and web applications with React, Three.js, Node.js and AWS. Recently building RAG systems in Python.">
+<meta name="description" content="Software engineer with over 6 years of experience in 3D and web applications: live 3D models from engineering data, CAD export, and tools that answer questions about floor plans and lectures.">
 <meta name="color-scheme" content="light dark">
 <meta name="theme-color" content="#14171a">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Cpath d='M11.9 6.2L13.5 5.7L13.9 0.7L18.1 0.7L18.5 5.7L20.1 6.2L21.5 7.0L25.3 3.8L28.2 6.7L25.0 10.5L25.8 11.9L26.3 13.5L31.3 13.9L31.3 18.1L26.3 18.5L25.8 20.1L25.0 21.5L28.2 25.3L25.3 28.2L21.5 25.0L20.1 25.8L18.5 26.3L18.1 31.3L13.9 31.3L13.5 26.3L11.9 25.8L10.5 25.0L6.7 28.2L3.8 25.3L7.0 21.5L6.2 20.1L5.7 18.5L0.7 18.1L0.7 13.9L5.7 13.5L6.2 11.9L7.0 10.5L3.8 6.7L6.7 3.8L10.5 7.0z' fill='%2314171a'/%3E%3Ccircle cx='16' cy='16' r='7.5' fill='%23c0d742'/%3E%3Ccircle cx='16' cy='16' r='2.8' fill='%2314171a'/%3E%3C/svg%3E">
@@ -22,7 +22,7 @@
   <a class="brand" href="#top">Roman Ghughunishvili</a>
   <nav>
     <a class="hide" href="#experience">Experience</a>
-    <a class="hide" href="#skills">Skills</a>
+    <a class="hide gl-only" href="#try">Try it</a>
     <a class="hide" href="#education">Education</a>
     <a href="#contact">Contact</a>
     <button id="sound" class="round gl-only" aria-label="Engine and sound" aria-pressed="false"></button>
@@ -37,7 +37,7 @@
     <div class="slot" id="slot-top"></div>
     <div class="intro wrap">
       <p class="role">Software Engineer</p>
-      <p class="lead">Software engineer with over 6 years of experience building 3D and web applications. I turn engineering data into real-time 3D geometry and CAD exports, and lately build RAG systems in Python, with evaluation sets to measure retrieval and answer quality.</p>
+      <p class="lead">I turn engineering data into live 3D models that people can edit and take straight into CAD, with over 6 years of experience in 3D and web applications. Lately I build tools that answer questions about floor plans and over 200 hours of lectures, and I test how often they get it right.</p>
       <div class="cta">
         <a class="btn main" href="#contact">Get in touch</a>
         <div class="controls gl-only">
@@ -57,7 +57,7 @@
           <p class="when">Mar 2026 – Present</p>
           <h3>Software Engineer (Independent)</h3>
           <h4>Floor Plan Intelligence <span class="tag">In progress</span></h4>
-          <p class="proj">Question answering over CAD floor plans. Python, ezdxf, shapely, Three.js.</p>
+          <p class="proj">Ask a CAD floor plan a question and get a measured answer.</p>
         </header>
         <ul class="ach">
           <li data-scene="plan:rise"><p>Building a tool that reads DXF floor plans, extracts walls, doors and windows, measures wall lengths, rooms and areas, and renders the plan in 3D.</p></li>
@@ -72,7 +72,7 @@
           <p class="when">Mar 2026 – Present</p>
           <p class="job">Software Engineer (Independent)</p>
           <h4>Lecture Search</h4>
-          <p class="proj">Local question answering over university lectures. Python, FastAPI, pgvector, Whisper, Ollama.</p>
+          <p class="proj">Ask a question and get an answer with the moment in the lecture it came from. Runs locally.</p>
         </header>
         <ul class="ach">
           <li data-scene="hall:search"><p>Built a search engine over <b>214 hours</b> of MIT and Stanford lectures that answers with per-sentence citations and links to the exact moment in the video.</p></li>
@@ -87,7 +87,7 @@
         <header class="plate">
           <p class="when">Nov 2020 – Nov 2025</p>
           <h3>Software Engineer (3D, Web), <span>Ozorix</span></h3>
-          <p class="proj">3D visualization platform for modifying and sharing engineering projects. TypeScript, React, Three.js, Node.js, AWS.</p>
+          <p class="proj">3D visualization platform for modifying and sharing engineering projects.</p>
         </header>
         <ul class="ach">
           <li data-scene="tower:fps"><p>Made real-time viewing of large engineering models possible by redesigning model generation, raising performance from <b>under 10 FPS</b> to <b>over 60 FPS</b>.</p>
@@ -103,7 +103,7 @@
               <label>Section cut <input type="range" data-key="cut" min="0" max="1" step="0.001" value="0.6"></label>
             </div></li>
           <li data-scene="service"><p>Co-designed a service layer (repository pattern) that centralized API access, caching, data normalization and validation, cutting redundant network requests and duplicated code.</p></li>
-          <li data-scene="stack"><p>Maintained the AWS deployment pipeline as infrastructure as code (S3, CloudFormation, Route 53, Serverless).</p></li>
+          <li data-scene="stack"><p>Maintained the deployment pipeline with the cloud infrastructure written as code: storage, domains and backend functions.</p></li>
           <li data-scene="table"><p>Built data-heavy UI components (tables, forms, paginated views) with custom keyboard navigation.</p>
             <div class="ui gl-only"><button class="btn" id="keys" type="button">Drive the table with arrow keys</button></div></li>
         </ul>
@@ -111,17 +111,19 @@
     </div>
   </section>
 
-  <section id="skills" class="world" data-world="kit" data-intro="none">
-    <h2 class="stretch wrap">Skills &amp; tech</h2>
-    <div class="sprues wrap">
-      <div class="group" data-tint="a"><h3>3D &amp; geometry</h3><div class="chips"><span>Three.js</span><span>Geometry from engineering data</span><span>3D-to-2D projection</span><span>DXF/CAD export</span></div></div>
-      <div class="group" data-tint="b"><h3>Web</h3><div class="chips"><span>TypeScript/JavaScript</span><span>React</span><span>Next.js</span><span>React Native</span><span>Zustand</span><span>Node.js</span><span>Express</span><span>NestJS</span><span>HTML</span><span>CSS</span></div></div>
-      <div class="group" data-tint="c"><h3>Backend &amp; data</h3><div class="chips"><span>Python</span><span>FastAPI</span><span>SQL</span><span>PostgreSQL</span><span>SQLModel</span><span>Alembic</span><span>Redis</span><span>NoSQL</span><span>REST APIs</span></div></div>
-      <div class="group" data-tint="d"><h3>Cloud &amp; tooling</h3><div class="chips"><span>AWS (S3, CloudFormation, Route 53)</span><span>Docker</span><span>Linux</span><span>Git</span><span>CI/CD</span><span>IaC</span><span>Claude Code</span></div></div>
-    </div>
-    <div class="bench wrap js-only">
-      <button class="btn main" id="snap" type="button">Snap everything off</button>
-      <p class="hint">Or click any part to break it off, then throw it around.</p>
+  <section id="try" class="world gl-only" data-world="draft" data-intro="none">
+    <h2 class="stretch wrap">Draw a building</h2>
+    <div class="track wrap">
+      <ul class="ach">
+        <li data-scene="draft"><p>Drag across the grid to add a room. Walls, doors and windows go up on their own, every room is measured, and the plan is ready for CAD.</p>
+          <div class="ui" id="tally">
+            <p><output data-key="rooms" aria-live="off">0</output><span>rooms</span></p>
+            <p><output data-key="area" aria-live="off">0</output><span>m² of floor</span></p>
+            <p><output data-key="walls" aria-live="off">0</output><span>m of wall</span></p>
+          </div>
+          <div class="ui"><button class="btn main" id="plan-dxf" type="button">Download your plan as DXF</button><button class="btn" id="again" type="button">Clear the grid</button></div>
+          <p class="hint">Click a room to remove it.</p></li>
+      </ul>
     </div>
   </section>
 
@@ -138,7 +140,7 @@
       <h2 class="stretch">Internships</h2>
       <ul class="ach marks">
         <li data-scene="snake"><span class="y">2024, one semester</span><h3>Professor’s assistant, GTU</h3><p>Conducted seminars and taught Python programming fundamentals.</p></li>
-        <li data-scene="room"><span class="y">2020, three months</span><h3>Intern, AvroLab</h3><p>Implemented interactive wall design and room item placement for a web-based house interior design platform, using Three.js and TypeScript.</p></li>
+        <li data-scene="room"><span class="y">2020, three months</span><h3>Intern, AvroLab</h3><p>Implemented interactive wall design for a web-based house interior design platform: decorating walls with blocks of texture. Also worked briefly on item placement.</p><p class="hint gl-only">Pick a block from the floor, then click or drag across the walls.</p></li>
       </ul>
     </div>
   </section>
@@ -163,11 +165,11 @@
 <script src="js/parts.js"></script>
 <script src="js/engine.js"></script>
 <script src="js/swarm.js"></script>
+<script src="js/draft.js"></script>
 <script src="js/scenes.js"></script>
 <script src="js/dxf.js"></script>
 <script src="js/motor.js"></script>
 <script src="js/sound.js"></script>
-<script src="js/sprues.js"></script>
 <script src="js/main.js"></script>
 </body>
 </html>

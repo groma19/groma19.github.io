@@ -3,11 +3,11 @@ const Stage = (() => {
   const still = matchMedia('(prefers-reduced-motion: reduce)'), roomy = matchMedia('(min-width:900px),(min-width:640px) and (max-height:500px)'), night = matchMedia('(prefers-color-scheme: dark)');
   const canvas = $('#gl'), intro = $('.intro'), worlds = $$('[data-world]');
   const PALETTE = ['bg', 'line', 'hatch', 'paper', 'dark', 'a', 'b', 'c', 'dim', 'grid', 'ray', 'edge', 'pen'];
-  const STYLE = { ignite: [0, 0, 1], blueprint: [0, 1, 0], chalk: [1, 2, 0], machine: [0, 3, 0], kit: [0, 4, 0], school: [0, 4, 0], finale: [0, 0, 1] };
+  const STYLE = { ignite: [0, 0, 1], blueprint: [0, 1, 0], chalk: [1, 2, 0], machine: [0, 3, 0], draft: [0, 4, 0], school: [0, 4, 0], finale: [0, 0, 1] };
   const FOV = .5, SUN = [-.5, .85, .62];
   root.classList.add('js');
 
-  let W = 1, H = 1, wide = true, tops = [], marks = [], slots = {}, contactTop = 1e9, pageEnd = 0, live = false, lost = false, dirty = true;
+  let W = 1, H = 1, margin = 30, wide = true, tops = [], marks = [], slots = {}, contactTop = 1e9, pageEnd = 0, live = false, lost = false, dirty = true;
   let last = 0, time = 0, theta = 1.2, rev = 0, throttle = false, heat = 0, blast = 0, boot = 0, age = 0, turn = 0, lastY = 0, speed = 0, spun = 0, jolt = 0, pull = 0, rush = 0, pulse = 0, running = false, caught = false;
   let scene = '', since = 0, lit, capClock = 0, introEnd = 0;
   const cam = { yaw: -.3, pitch: .13, px: Math.log(60), x: 0, y: 3.8, z: 0, sx: 0, sy: 0, fov: FOV, sr: 12, line: 1 };
@@ -29,9 +29,11 @@ const Stage = (() => {
   }
 
   function measure() {
-    W = innerWidth; H = innerHeight; wide = roomy.matches;
+    W = root.clientWidth; H = innerHeight; wide = roomy.matches;
+    margin = parseFloat(getComputedStyle(rack).paddingLeft) + 22;
     const y = scrollY, at = el => { const r = el.getBoundingClientRect(); return { x: r.left, y: r.top + y, w: r.width, h: r.height }; };
     tops = worlds.map(w => at(w).y);
+    for (let i = tops.length - 1; i--;) if (!worlds[i].offsetHeight) tops[i] = tops[i + 1];
     contactTop = tops[tops.length - 1];
     marks = [{ y: -1e9, name: 'hero' }];
     worlds.forEach((w, i) => {
@@ -363,7 +365,6 @@ const Stage = (() => {
       style: Float32Array.from({ length: Render.WORLDS * 4 }, (_, i) => { const w = worlds[i >> 2]; return w ? [...STYLE[w.dataset.world], W > 1900 ? 6 : wide ? 5 : 4][i & 3] : 0; })
     }, skip);
     Type.frame(dt);
-    Sprues.tilt(mouse.x, mouse.y, mouse.inside && wide && !still0, dt);
     header(y);
     const k0 = 1 - smooth((y - introEnd - H * .02) / (H * .3));
     if (k0 !== intro.k) { intro.k = k0; intro.style.opacity = k0; intro.style.pointerEvents = k0 < .3 ? 'none' : ''; }
@@ -373,7 +374,7 @@ const Stage = (() => {
   }
 
   function header(y) {
-    const x = 30 + clamp(y / Math.max(1, pageEnd)) * (W - 60), under = worldAt(y + 60);
+    const x = lerp(margin, W - margin, clamp(y / Math.max(1, pageEnd))), under = worldAt(y + 60);
     pinion.style.transform = `translateX(${x.toFixed(2)}px) rotate(${(-x / (120 / TAU)).toFixed(4)}rad)`;
     if (rack.dataset.world !== under) rack.dataset.world = under;
   }
@@ -464,16 +465,18 @@ const Stage = (() => {
       const s = document.createElement('div');
       s.className = 'stage';
       w.append(s);
-      let px = 0, py = 0, moved = 0;
-      s.addEventListener('pointerdown', e => { if (e.button) return; drag.on = true; px = e.clientX; py = e.clientY; moved = 0; s.setPointerCapture(e.pointerId); });
+      let px = 0, py = 0, moved = 0, own = false;
+      s.addEventListener('touchstart', e => { if (e.touches.length === 1 && Scenes.holds(scene, e.touches[0].clientX, e.touches[0].clientY)) e.preventDefault(); }, { passive: false });
+      s.addEventListener('pointerdown', e => { if (e.button) return; s.setPointerCapture(e.pointerId); own = Scenes.grab(scene, e.clientX, e.clientY); dirty = true; if (own) return; drag.on = true; px = e.clientX; py = e.clientY; moved = 0; });
       s.addEventListener('pointermove', e => {
+        if (own) { Scenes.pull(e.clientX, e.clientY); dirty = true; return; }
         if (!drag.on) return;
         const dx = e.clientX - px, dy = e.clientY - py;
         px = e.clientX; py = e.clientY; moved += Math.abs(dx) + Math.abs(dy);
         drag.yaw -= dx * .006; drag.pitch = clamp(drag.pitch + dy * .004, -.6, .8);
         drag.vy = lerp(drag.vy, -dx * .3, .5); drag.vp = lerp(drag.vp, dy * .12, .5); drag.at = time; dirty = true;
       });
-      const up = e => { if (!drag.on) return; drag.on = false; drag.at = time; if (e.type === 'pointerup' && moved < 6) { Scenes.click(scene, e.clientX, e.clientY); if (scene === 'table') keys.focus({ preventScroll: true }); dirty = true; } };
+      const up = e => { if (own) { own = false; Scenes.drop(e.type === 'pointerup'); dirty = true; return; } if (!drag.on) return; drag.on = false; drag.at = time; if (e.type === 'pointerup' && moved < 6) { Scenes.click(scene, e.clientX, e.clientY); if (scene === 'table') keys.focus({ preventScroll: true }); dirty = true; } };
       s.addEventListener('pointerup', up);
       s.addEventListener('pointercancel', up);
     }
