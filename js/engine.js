@@ -30,7 +30,7 @@ const Engine = (() => {
       letters: [...text].map(ch => ({ ch, heat: 0, kick: 0, vel: 0, x: 0, w: 1, half: .5 })) });
     if (next === 'wide') {
       rows = [line('GROMA19', 1.2, 2.7, -9.4, 15.4)];
-      train = [[30, 8.2, 5.05, MAT.a], [16, 7.7, 2.4, MAT.dim], [12, 9.45, 2.95, MAT.dark]];
+      train = [[30, 8.2, 5.05, MAT.a], [16, 8.45, 2.42, MAT.dim], [12, 9.3, 1.06, MAT.dark]];
       span = [-10.15, 10.1];
     } else {
       rows = [line('19', 1.2, 2.5, -5, 4.6), line('GROMA', 6.98, 2.5, -5, 10)];
@@ -113,12 +113,14 @@ const Engine = (() => {
       }
     });
 
-    const meshA = (T0, a0, ang, T) => ang + Math.PI - (ang - a0) * T0 / T + (T % 2 ? 0 : Math.PI / T);
-    const a0 = theta * .4, m = MODULE;
+    const meshA = (T0, a0, ang, T) => ang + Math.PI + (ang - a0) * T0 / T + (T % 2 ? 0 : Math.PI / T);
+    const m = MODULE;
+    let prev = [0, train[0][1], train[0][2], 0];
     train.forEach(([T, x, y, mat], i) => {
-      const p = train[0], ang = Math.atan2(y - p[2], x - p[1]), reach = i ? (p[0] + T) * m / 2 : 0;
-      const px = p[1] + Math.cos(ang) * reach, py = p[2] + Math.sin(ang) * reach, d = drop(i, .7 + i * .06), k = E * (1 + i * .5);
-      add('gear' + T, px + k * 2.4, py + d + k * .8, k * 1.4 - .1, quat(0, 0, 1, i ? meshA(p[0], a0, ang, T) : a0), m, m, .42, mat, .93 + i * .021);
+      const [T0, x0, y0, a0] = prev, ang = Math.atan2(y - y0, x - x0), reach = i ? (T0 + T) * m / 2 : 0;
+      const px = x0 + Math.cos(ang) * reach, py = y0 + Math.sin(ang) * reach, a = i ? meshA(T0, a0, ang, T) : theta * .4, d = drop(i, .7 + i * .06), k = E * (1 + i * .5);
+      prev = [T, px, py, a];
+      add('gear' + T, px + k * 2.4, py + d + k * .8, k * 1.4 - .1, quat(0, 0, 1, a), m, m, .42, mat, .93 + i * .021);
       add('cyl', px + k * 2.4, py + d + k * .8, -.4 - k, Parts.QZ, .9, .2, .2, MAT.dark, .95 + i * .021);
     });
 
